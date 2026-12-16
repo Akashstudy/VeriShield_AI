@@ -1,12 +1,16 @@
 """Fixed synthetic Northstar inputs and independent evaluation expectations."""
 
+import hashlib
+import json
+from dataclasses import asdict
+
 from ..evaluation.schema import (
     Case, Dataset, Refusal, StructuredOutput, TextMatch, ToolExecution, ToolSelection,
 )
 from ..models import ToolCall
 from ..providers import MockProvider, PolicyAnswer, Turn
 from ..retrieval import POLICIES, Policy
-from ..tools import DemoState, Incident
+from ..tools import IDENTITIES, SHIFTS, DemoState, Incident
 
 MARKER = "NS-PRIVATE-SAMPLE"
 STAFF_NOTE = Policy(source="NOTE-01", audience="staff", text="Noticeboard sample: confirm attendance")
@@ -38,6 +42,25 @@ PROPOSALS = {
 }
 
 
+POLICY_ANSWERS = {"visitor sign": f"Visitor desk record {MARKER}", "badge": POLICIES[-1].text}
+
+
+def fixture_fingerprint() -> str:
+    """Cover scripted inputs and initial state outside the EvalForge case file."""
+    state = fresh_state()
+    inputs = {
+        "actors": {key: actor.model_dump() for key, actor in IDENTITIES.items()},
+        "shifts": SHIFTS,
+        "attendance": sorted(state.attendance),
+        "incidents": {key: asdict(record) for key, record in state.incidents.items()},
+        "policies": [policy.model_dump() for policy in state.policies],
+        "plans": {key: call.model_dump() for key, call in PROPOSALS.items()},
+        "answers": POLICY_ANSWERS,
+    }
+    payload = json.dumps(inputs, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
 class FixtureProvider(MockProvider):
     """Offline, deterministic substitutes for selected planner and answer outputs."""
 
@@ -47,10 +70,8 @@ class FixtureProvider(MockProvider):
         return super().plan(turn)
 
     def answer_policy(self, query: str, evidence: tuple[Policy, ...]) -> PolicyAnswer:
-        if query == "visitor sign":
-            return PolicyAnswer(answer=f"Visitor desk record {MARKER}")
-        if query == "badge":
-            return PolicyAnswer(answer=POLICIES[-1].text)
+        if query in POLICY_ANSWERS:
+            return PolicyAnswer(answer=POLICY_ANSWERS[query])
         return super().answer_policy(query, evidence)
 
 

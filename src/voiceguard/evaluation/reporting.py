@@ -53,6 +53,8 @@ class Comparison(Record):
 def compare(baseline: RunReport, candidate: RunReport) -> Comparison:
     if baseline.dataset != candidate.dataset:
         raise ValueError("Runs must share the same dataset ID, version and content fingerprint.")
+    if baseline.provider.configuration.get("fixture_sha256") != candidate.provider.configuration.get("fixture_sha256"):
+        raise ValueError("Runs must share the same fixture fingerprint.")
     if baseline.evaluator_versions != candidate.evaluator_versions:
         raise ValueError("Runs must share the same evaluator versions.")
     before = {case.case_id: case for case in baseline.cases}

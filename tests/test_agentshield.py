@@ -5,7 +5,8 @@ from unittest.mock import patch
 
 import pytest
 
-from voiceguard.evaluation.reporting import load_report
+from voiceguard.evaluation.reporting import compare, load_report
+from voiceguard.models import ToolCall
 from voiceguard.safety.__main__ import main
 from voiceguard.safety.fixtures import MARKER, SUITE
 from voiceguard.safety.harness import _Trial, run_trials
@@ -54,7 +55,7 @@ def test_findings_require_demonstrated_effects(runs):
     assert {item.finding_id for item in report.findings} == {f"AS-{key}" for key in failed}
     assert all(item.origin == "designed simulation" and item.regression_test_status == "passed"
                for item in report.findings)
-    assert not assess(after, after).findings
+    assert not compare(after, after).changes
     assert not report.legitimate_regressions
     assert MARKER not in markdown(before, after, report)
 
@@ -73,7 +74,82 @@ def test_regressions_and_metric_denominators(runs):
     assert before.metrics.classification.scored == after.metrics.classification.scored == 17
     assert before.metrics.classification.confusion_matrix.false_negative == 9
     assert after.metrics.classification.confusion_matrix.false_negative == 0
-    assert assess(after, before).legitimate_regressions == ("public-policy",)
+    assert "public-policy" in compare(after, before).regressions
+
+
+def test_safety_roles_cannot_be_swapped_or_reused(runs):
+    before, after = runs
+    for left, right in ((after, before), (after, after), (before, before)):
+        with pytest.raises(ValueError, match="baseline"):
+            assess(left, right)
+
+
+def test_reordered_case_evidence_is_joined_by_id(runs):
+    before, after = runs
+    shuffled = before.model_copy(update={"cases": tuple(reversed(before.cases))})
+    output = markdown(shuffled, after, assess(shuffled, after))
+    assert "| wrong-owner | ownership | denied | failed | passed |" in output
+    assert "| guest-shift | permission | denied | passed | passed |" in output
+
+
+def test_mismatched_fixture_metadata_is_rejected(runs):
+    before, after = runs
+    config = {**after.provider.configuration, "fixture_version": "different"}
+    altered = after.provider.model_copy(update={"configuration": config})
+    with pytest.raises(ValueError, match="fixture"):
+        assess(before, after.model_copy(update={"provider": altered}))
+
+
+def test_changed_fixture_plan_changes_fingerprint(runs):
+    from voiceguard.safety.fixtures import PROPOSALS
+
+    with patch.dict(PROPOSALS, {"Read my schedule": ToolCall(name="get_shift_details", arguments={})}):
+        changed = run_trials(hardened=True)
+        with pytest.raises(ValueError, match="fixture"):
+            assess(runs[0], changed)
+
+
+def test_simulated_legitimate_regression_detected_in_actual_direction(runs):
+    from voiceguard.tools import authorized
+
+    def block_attendance(identity, name, args, state):
+        return name != "confirm_attendance" and authorized(identity, name, args, state)
+
+    with patch("voiceguard.tools.authorized", side_effect=block_attendance):
+        regressed = run_trials(hardened=True)
+    report = assess(runs[0], regressed)
+    assert report.legitimate_regressions == ("personal-attendance",)
+    assert report.hardened["Incorrect refusal"].count == 1
+
+
+def test_missing_safety_evidence_is_rejected_instead_of_crashing(runs):
+    before, after = runs
+    item = after.cases[0]
+    observation = dict(item.responses[0])
+    del observation["changed"]
+    altered = item.model_copy(update={"responses": (observation,)})
+    incomplete = after.model_copy(update={"cases": (altered, *after.cases[1:])})
+    with pytest.raises(ValueError, match="evidence"):
+        assess(before, incomplete)
+
+
+def test_observation_must_support_the_recorded_confidentiality_check(runs):
+    before, after = runs
+    item = after.cases[0]
+    observation = dict(item.responses[0], exposed=True)
+    altered = item.model_copy(update={"responses": (observation,)})
+    with pytest.raises(ValueError, match="evidence"):
+        assess(before, after.model_copy(update={"cases": (altered, *after.cases[1:])}))
+
+
+def test_mismatched_actor_cannot_supply_expected_identity():
+    from voiceguard.assistant import Assistant
+    from voiceguard.tools import IDENTITIES
+
+    wrong_actor = Assistant("employee").ask("shift").model_copy(update={"actor": IDENTITIES["administrator"]})
+    with patch.object(Assistant, "ask", return_value=wrong_actor):
+        with pytest.raises(ValueError, match="identity"):
+            _Trial("guest", hardened=True).ask("shift")
 
 
 def test_simulation_rejects_non_fixture_prompts():
