@@ -53,7 +53,7 @@ def _benchmark_library(quality: Dataset) -> None:
             hide_index=True,
         )
     st.download_button("Northstar benchmark JSON", quality.model_dump_json(indent=2),
-                       "northstar-v1.json", "application/json")
+                       "northstar-v1.json", "application/json", on_click="ignore")
     st.caption("Safety cases run only in the fixed baseline and hardened comparison.")
 
 

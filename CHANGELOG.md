@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Serve prepared evaluation, safety and benchmark exports without rerunning the dashboard on a download click.
+
 ## v0.1.0
 
 - Deployed the synthetic portfolio demo to [Streamlit Community Cloud](https://verishield-ai-portfolio.streamlit.app/). Verified Linux startup, the live benchmarks, and all seven dashboard pages.

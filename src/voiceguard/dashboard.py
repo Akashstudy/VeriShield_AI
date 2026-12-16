@@ -96,8 +96,11 @@ def _evaluation_exports(report: RunReport) -> None:
     writer = csv.writer(csv_data)
     writer.writerow(("case_id", "category", "status", "latency_ms"))
     writer.writerows((case.case_id, case.category, case.status, case.latency_ms) for case in report.cases)
-    st.download_button("Evaluation JSON", report.model_dump_json(indent=2), f"{name}.json", "application/json")
-    st.download_button("Case results CSV", csv_data.getvalue(), f"{name}.csv", "text/csv")
+    # The reports are ready before the click. Keep the download independent of a script rerun.
+    st.download_button("Evaluation JSON", report.model_dump_json(indent=2), f"{name}.json",
+                       "application/json", on_click="ignore")
+    st.download_button("Case results CSV", csv_data.getvalue(), f"{name}.csv", "text/csv",
+                       on_click="ignore")
 
 
 def evaluations(dataset: Dataset, *, showcase: dict[str, RunReport] | None = None) -> None:
@@ -188,15 +191,16 @@ def reports(*, showcase: tuple[RunReport, SafetyRun] | None = None) -> None:
         security_report = markdown(pair.baseline, pair.hardened, result)
         with st.expander("Read security report"):
             st.markdown(security_report)
-        st.download_button("Security report Markdown", security_report, "agentshield-report.md", "text/markdown")
+        st.download_button("Security report Markdown", security_report, "agentshield-report.md", "text/markdown",
+                           on_click="ignore")
         st.download_button("Safety evidence JSON", pair.model_dump_json(indent=2),
-                           "agentshield-runs.json", "application/json")
+                           "agentshield-runs.json", "application/json", on_click="ignore")
         st.subheader("Regression report")
         st.text(format_comparison(result.comparison))
         st.download_button("Regression JSON", result.comparison.model_dump_json(indent=2),
-                           "agentshield-regressions.json", "application/json")
+                           "agentshield-regressions.json", "application/json", on_click="ignore")
         st.download_button("Security assessment JSON", result.model_dump_json(indent=2),
-                           "agentshield-assessment.json", "application/json")
+                           "agentshield-assessment.json", "application/json", on_click="ignore")
     else:
         st.info("Run a safety comparison to enable findings and regression exports.")
 

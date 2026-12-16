@@ -32,12 +32,14 @@ def test_portfolio_pages_need_no_config_network_or_disk(tmp_path, monkeypatch):
                 assert len(app.expander) == 11
             if page == "Reports":
                 assert len(app.get("download_button")) == 6
+                assert all(button.proto.ignore_rerun for button in app.get("download_button"))
             if page == "Evaluations":
                 app.selectbox[0].set_value("Northstar — tool use").run()
                 assert app.metric[1].value == "5"
             if page == "Benchmark Library":
                 assert [len(table.value) for table in app.dataframe] == [28, 24]
                 assert len(app.get("download_button")) == 1
+                assert app.get("download_button")[0].proto.ignore_rerun
             if page == "Threat Model":
                 assert any("Data flow and trust boundaries" in block.value for block in app.markdown)
         app.selectbox[0].set_value("Employee attempts to escalate an incident").run()
