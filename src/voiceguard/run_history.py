@@ -6,8 +6,10 @@ from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from typing import Literal, overload
 
+from .evaluation.northstar import MOCK_INFO
 from .evaluation.results import RunReport
 from .models import Record
+from .safety.report import assess
 from .storage import database_path
 
 Kind = Literal["evaluation", "safety"]
@@ -45,11 +47,28 @@ def _history(*, write: bool = False) -> Iterator[sqlite3.Connection | None]:
         yield connection
 
 
-def save_run(report: RunReport | SafetyRun) -> None:
+def _dashboard_dataset(report: RunReport | SafetyRun) -> str:
     if isinstance(report, SafetyRun):
-        kind, dataset = "safety", report.hardened.dataset.dataset_id
-    else:
-        kind, dataset = "evaluation", report.dataset.dataset_id
+        assess(report.baseline, report.hardened)
+        return report.hardened.dataset.dataset_id
+    if report.provider != MOCK_INFO or report.dataset.dataset_id not in ("northstar", "northstar-tool-use"):
+        raise ValueError("Dashboard history requires a Northstar mock run.")
+    return report.dataset.dataset_id
+
+
+def _read_run(kind: Kind, dataset: str, body: str) -> RunReport | SafetyRun:
+    if kind not in ("evaluation", "safety"):
+        raise ValueError("Unknown dashboard run type.")
+    model = RunReport if kind == "evaluation" else SafetyRun
+    report = model.model_validate_json(body)
+    if dataset != _dashboard_dataset(report):
+        raise ValueError("Stored dataset does not match the report.")
+    return report
+
+
+def save_run(report: RunReport | SafetyRun) -> None:
+    kind = "safety" if isinstance(report, SafetyRun) else "evaluation"
+    dataset = _dashboard_dataset(report)
     with _history(write=True) as db:
         assert db is not None
         db.execute(
@@ -70,14 +89,13 @@ def latest_run(kind: Kind, dataset: str | None = None) -> RunReport | SafetyRun 
     with _history() as db:
         if db is None:
             return None
-        query = "SELECT body FROM dashboard_runs WHERE kind = ?"
+        query = "SELECT dataset, body FROM dashboard_runs WHERE kind = ?"
         params = (kind,)
         if dataset is not None:
             query += " AND dataset = ?"
             params += (dataset,)
         row = db.execute(query + " ORDER BY id DESC LIMIT 1", params).fetchone()
-    model = RunReport if kind == "evaluation" else SafetyRun
-    return model.model_validate_json(row[0]) if row else None
+    return _read_run(kind, *row) if row else None
 
 
 def activity() -> tuple[int, list[dict[str, str]]]:
@@ -86,10 +104,11 @@ def activity() -> tuple[int, list[dict[str, str]]]:
             return 0, []
         count = db.execute("SELECT COUNT(*) FROM dashboard_runs WHERE kind = 'evaluation'").fetchone()[0]
         rows = db.execute(
-            "SELECT recorded_at, kind, dataset FROM dashboard_runs ORDER BY id DESC LIMIT 10"
+            "SELECT recorded_at, kind, dataset, body FROM dashboard_runs ORDER BY id DESC LIMIT 10"
         ).fetchall()
-    return count, [
-        {"Time (UTC)": time, "Run": "Evaluation" if kind == "evaluation" else "Safety comparison",
-         "Dataset": dataset, "Provider": "Mock simulation"}
-        for time, kind, dataset in rows
-    ]
+    recent = []
+    for time, kind, dataset, body in rows:
+        _read_run(kind, dataset, body)
+        recent.append({"Time (UTC)": time, "Run": "Evaluation" if kind == "evaluation" else "Safety comparison",
+                       "Dataset": dataset, "Provider": "Mock simulation"})
+    return count, recent

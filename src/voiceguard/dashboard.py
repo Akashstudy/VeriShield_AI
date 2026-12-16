@@ -222,4 +222,4 @@ def main() -> None:
             reports()
     except (OSError, sqlite3.Error, ValueError) as error:
         logging.getLogger(__name__).warning("Dashboard operation failed (%s).", type(error).__name__)
-        st.error("Unable to read or save this workspace. Check the local database path and retry.")
+        st.error("Unable to read or save this workspace. Check the database path and saved report integrity.")

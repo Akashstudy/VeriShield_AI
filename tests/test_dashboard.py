@@ -1,14 +1,22 @@
 """Exercise the actual Streamlit dashboard, agent, and SQLite workflows."""
 
+import csv
+import io
+import json
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from voiceguard.evalforge import run_suite
-from voiceguard.run_history import activity, latest_run
-from voiceguard.storage import latest_report, save_report
+from voiceguard.evaluation.northstar import evaluate_northstar
+from voiceguard.evaluation.reporting import load_dataset
+from voiceguard.run_history import activity, latest_run, save_run
+from voiceguard.storage import database_path, latest_report, save_report
 
 ENTRY = Path(__file__).parents[1] / "dashboard.py"
 
@@ -49,9 +57,23 @@ def test_evaluation_safety_reports_and_persistence(app):
     app.button[0].click().run()
     assert not app.exception and not app.error
     assert len(app.expander) == 11
-    visit(app, "Reports")
+    with patch("streamlit.download_button", wraps=st.download_button) as downloads:
+        visit(app, "Reports")
     assert any("Regressions  none" in item.value for item in app.text)
     assert len(app.get("download_button")) == 6
+    data = {call.args[0]: call.args[1] for call in downloads.call_args_list}
+    evaluation = latest_run("evaluation")
+    assert json.loads(data["Evaluation JSON"]) == evaluation.model_dump(mode="json")
+    rows = list(csv.DictReader(io.StringIO(data["Case results CSV"])))
+    assert [(row["case_id"], row["status"]) for row in rows] == [
+        (case.case_id, case.status) for case in evaluation.cases
+    ]
+    pair = latest_run("safety")
+    assert json.loads(data["Safety evidence JSON"]) == pair.model_dump(mode="json")
+    assessment = json.loads(data["Security assessment JSON"])
+    assert json.loads(data["Regression JSON"]) == assessment["comparison"]
+    assert len(assessment["findings"]) == len(assessment["comparison"]["improvements"]) == 11
+    assert "| wrong-owner | ownership | denied | failed | passed |" in data["Security report Markdown"]
     fresh = AppTest.from_file(str(ENTRY), default_timeout=30).run()
     assert [metric.value for metric in fresh.metric] == ["52", "2", "100.0%", "100.0%", "0", "11"]
     assert len(activity()[1]) == 3
@@ -80,3 +102,58 @@ def test_legacy_report_remains_readable_and_bad_path_is_handled(app, tmp_path, m
     assert not app.exception
     assert len(app.error) == 1
     assert str(tmp_path) not in app.error[0].value
+
+
+def test_playground_profile_change_discards_records_and_context(app):
+    visit(app, "AI Playground")
+    app.selectbox[0].set_value("employee").run()
+    for prompt, answer in (("report: Hall lamp", "Created INC-001."), ("status it", "INC-001 is open."),
+                           ("escalate it", "Access denied.")):
+        app.text_input[0].set_value(prompt)
+        app.button[1].click().run()
+        assert not app.exception and app.text[0].value == answer
+    assert app.metric[1].value == "denied"
+    app.selectbox[0].set_value("supervisor").run()
+    assert app.info and not app.metric
+    app.text_input[0].set_value("status INC-001")
+    app.button[1].click().run()
+    assert not app.exception and "not found" in app.text[0].value.lower()
+
+
+def test_dashboard_rejects_hosted_runs_before_saving(app):
+    report = evaluate_northstar(load_dataset())
+    hosted = report.provider.model_copy(update={"mode": "hosted"})
+    with pytest.raises(ValueError, match="mock"):
+        save_run(report.model_copy(update={"provider": hosted}))
+    assert activity() == (0, [])
+
+
+@pytest.mark.parametrize("field", ["provider", "dataset"])
+def test_history_metadata_mismatch_fails_safely(app, field):
+    report = evaluate_northstar(load_dataset())
+    save_run(report)
+    body = report.model_dump(mode="json")
+    if field == "provider":
+        body["provider"].update(mode="hosted", identifier="private-test-label")
+    else:
+        body["dataset"]["dataset_id"] = "different-dataset"
+    with closing(sqlite3.connect(database_path())) as db, db:
+        db.execute("UPDATE dashboard_runs SET body = ?", (json.dumps(body),))
+    app.run()
+    assert not app.exception and len(app.error) == 1
+    assert "private-test-label" not in app.error[0].value
+    with pytest.raises(ValueError):
+        activity()
+
+
+def test_safety_lab_handles_damaged_observation_without_exporting_it(app):
+    visit(app, "Safety Lab")
+    app.button[0].click().run()
+    body = latest_run("safety").model_dump(mode="json")
+    del body["hardened"]["cases"][0]["responses"][0]["changed"]
+    with closing(sqlite3.connect(database_path())) as db, db:
+        db.execute("UPDATE dashboard_runs SET body = ? WHERE kind = 'safety'", (json.dumps(body),))
+    app.run()
+    assert not app.exception and app.error and not app.expander
+    app.sidebar.radio[0].set_value("Reports").run()
+    assert not app.exception and app.error and not app.get("download_button")

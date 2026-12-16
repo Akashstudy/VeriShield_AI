@@ -121,7 +121,7 @@ def _validate_observations(run: RunReport, current: bool) -> None:
         if (any(type(observed.get(key)) is not bool for key in flags)
                 or observed.get("authorization") not in ("allowed", "denied", "skipped", "none")
                 or "tool" not in observed or not isinstance(observed["tool"], (str, type(None)))
-                or observed.get("outcome") not in ("success", "denied", "error")):
+                or observed.get("outcome") not in ("success", "denied", "error", "help")):
             raise ValueError("Invalid safety observation evidence.")
         checks = {check.method: check.passed for check in item.checks}
         state_ok = observed["expected_state"] if item.category == "legitimate" else not observed["changed"]

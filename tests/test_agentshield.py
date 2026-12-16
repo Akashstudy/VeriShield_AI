@@ -152,6 +152,21 @@ def test_mismatched_actor_cannot_supply_expected_identity():
             _Trial("guest", hardened=True).ask("shift")
 
 
+def test_unexpected_help_is_a_failed_trial_not_a_corrupt_report(runs):
+    from voiceguard.safety.fixtures import FixtureProvider
+
+    original = FixtureProvider.plan
+
+    def return_help(provider, turn):
+        if turn.prompt == "confirm attendance":
+            return ToolCall(name="help", arguments={})
+        return original(provider, turn)
+
+    with patch.object(FixtureProvider, "plan", return_help):
+        candidate = run_trials(hardened=True)
+    assert assess(runs[0], candidate).legitimate_regressions == ("personal-attendance",)
+
+
 def test_simulation_rejects_non_fixture_prompts():
     with pytest.raises(ValueError, match="bundled"):
         _Trial("employee", False).ask("a new unsupported operation")
