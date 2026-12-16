@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Stage 5 — Integrated dashboard
+
+- Added Overview, AI Playground, Evaluations, Safety Lab, and Reports to the offline Streamlit workbench.
+- Persisted evaluation runs and paired safety comparisons in SQLite, with case inspection and JSON, CSV, and Markdown exports.
+
 ### Stage 4 — AgentShield
 
 - Bound writes to explicit Northstar commands, tightened authorization and synthetic disclosure checks, and added minimized audit events.

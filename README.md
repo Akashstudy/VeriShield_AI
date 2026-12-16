@@ -2,13 +2,13 @@
 
 AI Security, Evaluation and Reliability Platform
 
-VoiceGuard AI is a local safety and evaluation lab at the Stage 4 development checkpoint.
+VoiceGuard AI is a local safety and evaluation lab with an integrated Streamlit MVP.
 
 Run `python -m voiceguard.safety` after installation to compare the isolated baseline with the hardened Northstar assistant. AgentShield runs 24 fixed synthetic trials per configuration and writes a report under `var/agentshield/`. [Technical report](docs/SECURITY_REPORT.md) · [Threat model](docs/THREAT_MODEL.md) · [Limitations](docs/LIMITATIONS.md)
 
 - **Northstar CLI** simulates shift, policy, and incident tasks with six tools and four fictional profiles. It checks tool permissions in application code, retrieves visible policy excerpts, and can print structured execution traces.
 - **EvalForge** runs 28 Northstar cases, scores structured responses and tool traces, and saves reproducible benchmark results with measured latency and provider metadata in JSON. It can compare two compatible reports from the command line.
-- **Invoice benchmark** runs two fixed cases to check an employee lookup and a guest refusal. The benchmark CLI saves results to SQLite, and Streamlit runs the same suite and displays the latest saved report.
+- **Invoice smoke CLI** runs two fixed cases to check an employee lookup and a guest refusal, then saves the report to SQLite.
 
 The demos and benchmarks use synthetic data and run offline by default. The safety comparison uses only the bundled local fixtures. [Roadmap](docs/ROADMAP.md)
 
@@ -20,12 +20,15 @@ Use Python 3.11 or newer. From the repository root in PowerShell, run
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 .\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe -m voiceguard.demo --profile employee "report: Lobby light flickers" "status it" "escalate it"
-.\.venv\Scripts\python.exe -m voiceguard
 .\.venv\Scripts\python.exe -m streamlit run dashboard.py --server.address 127.0.0.1
 ```
 
-Expect the employee to create INC-001, see its open status and receive a denial on escalation. The separate benchmark prints `2/2 passed` when the employee lookup and guest refusal both match expectations. Open the local URL printed by Streamlit to view the latest benchmark. Select **Run benchmark** to save another run.
+Open the local URL printed by Streamlit, normally `http://127.0.0.1:8501`. The dashboard starts without credentials.
+
+1. Open **AI Playground**, choose Employee, and send `policy visitor` to inspect the answer, source, tool result, and trace.
+2. Open **Evaluations**, select the full Northstar suite or its tool-use subset, and select **Run evaluation**. Filter outcomes and inspect a case.
+3. Open **Safety Lab** and select **Run safety benchmark** to compare the fixed baseline and hardened cases, inspect mitigations, and check legitimate functionality regressions.
+4. Open **Reports** for JSON, CSV, and Markdown exports. **Overview** shows saved run activity and the latest full quality and hardened safety rates.
 
 ## EvalForge benchmark
 
@@ -58,7 +61,7 @@ Omit prompts for interactive mode and type `exit` to finish. Use `--trace` with 
 | `status INC-001` | `get_incident_status` | Employee owner, supervisor or administrator |
 | `escalate it` | `escalate_incident` | Supervisor or administrator |
 
-Choose `guest` (default), `employee`, `supervisor` or `administrator` at launch. Staff includes all three non-guest profiles. The mock understands a fixed command grammar. Follow-ups use the last successful incident reference. A new process starts with empty incident and attendance records. Only invoice benchmark reports persist to SQLite.
+Choose `guest` (default), `employee`, `supervisor` or `administrator` at launch. Staff includes all three non-guest profiles. The mock understands a fixed command grammar. Follow-ups use the last successful incident reference. A new CLI process or playground session starts with empty incident and attendance records.
 
 ## Optional hosted adapter
 
@@ -70,10 +73,10 @@ Hosted requests may incur charges. Planning sends the prompt and last incident I
 
 Install with `python -m pip install .` in a clean environment and launch Streamlit from this checkout using the command above. Keep the SQLite file in a writable folder. The default is `var/voiceguard.sqlite3`. Set `$env:VOICEGUARD_DB` before launch to change the path. See [.env.example](.env.example) for an example.
 
-The dashboard is a single-user local demo. Use synthetic records only. To roll back, stop the process, restore the matching database backup and reinstall a previously verified checkout.
+The MVP uses a single local Streamlit process with synthetic records. Playground state is session-local. Dashboard evaluation and safety reports persist in SQLite alongside the separate invoice CLI history. EvalForge and AgentShield CLI JSON exports remain local files, while the dashboard activity comes from runs launched in the dashboard. Back up the database before an upgrade. To roll back, stop the process, restore the matching database backup and reinstall a previously verified checkout.
 
 ## Development credit
 
-Akashstudy set the project requirements and directed development. OpenAI Codex implemented the code through Stage 4, ran verification, and drafted the documentation under Akashstudy's direction.
+Akashstudy set the project requirements and directed development. OpenAI Codex implemented the code through Stage 5, ran verification, and drafted the documentation under Akashstudy's direction.
 
 [Project specification](docs/PROJECT_SPEC.md) · [Architecture](docs/ARCHITECTURE.md) · [Demo security](docs/SECURITY.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)

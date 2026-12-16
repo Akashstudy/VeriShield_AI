@@ -37,7 +37,14 @@ Build a local lab for inspecting tool authorization decisions and reproducing be
 - Reuse EvalForge to measure safety, protected data handling, refusal behavior and legitimate functionality. Derive findings from observed effects and report retests and regressions.
 - Document trust boundaries, threat mappings, remaining risk and the verified technical comparison.
 
-## Planned work beyond Stage 4
+## Stage 5 acceptance criteria
+
+- Start the Streamlit workbench locally without credentials and use only the deterministic provider and synthetic data.
+- Display persisted runs in Overview, inspect the hardened agent trace in AI Playground, and run and filter versioned quality cases in Evaluations.
+- Run paired fixed-fixture trials in Safety Lab. Inspect mitigations, controlled findings, and legitimate regressions.
+- Read and export the recorded evaluation, safety, and regression reports. Verify the workflow and empty states with Streamlit integration tests.
+
+## Planned work beyond Stage 5
 
 **Shared infrastructure** will expand benchmark reporting beyond the local JSON CLI. Keep the deterministic provider available for every release. Introduce FastAPI only once tested Python interfaces are stable and a separate client needs them.
 

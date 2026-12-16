@@ -1,6 +1,10 @@
 # Architecture
 
-One Python package provides the Northstar operations assistant, EvalForge benchmark CLI, and invoice smoke benchmark with a Streamlit report viewer. The package shares typed validation models across these paths.
+One Python package provides the Northstar operations assistant, EvalForge and AgentShield runners, an invoice smoke CLI, and an integrated Streamlit workbench.
+
+## Stage 5 dashboard
+
+`dashboard.py` launches the presentation module. Evaluations and Safety Lab call the existing mock and fixed-suite runners. Each safety pair is saved in a single SQLite row. The Overview and Reports pages read persisted dashboard runs. The playground uses a separate hardened assistant per selected profile and session. Its state resets when the profile changes or the operator selects Reset session.
 
 ## Stage 4 AgentShield
 
@@ -21,7 +25,7 @@ flowchart LR
     JSON --> Compare[Compatible run comparison]
 ```
 
-The runner consumes fixture profiles and prompts through a session factory. It passes no expected answers, checks, or reference labels to the agent. The adapter returns JSON-shaped observations. Dataset interpretation, scoring, aggregation, and comparison run independently of the app and authorization implementation. The existing invoice smoke benchmark keeps its own SQLite format and dashboard. [EvalForge guide](EVALUATION.md)
+The runner consumes fixture profiles and prompts through a session factory. It passes no expected answers, checks, or reference labels to the agent. The adapter returns JSON-shaped observations. Dataset interpretation, scoring, aggregation, and comparison run independently of the app and authorization implementation. The invoice smoke CLI keeps its original SQLite format. [EvalForge guide](EVALUATION.md)
 
 ## Stage 2 operations assistant
 
@@ -54,7 +58,6 @@ The policy search scores distinct shared terms, breaks ties by source ID and ret
 ```mermaid
 flowchart TD
     CLI[Python CLI] --> Runner[Run smoke suite]
-    UI[Streamlit dashboard] --> Runner
     Cases[Shared synthetic cases] --> Runner
     Runner --> Agent[Agent]
     Agent --> Provider[Mock provider]
@@ -67,7 +70,6 @@ flowchart TD
     Cases -->|Expected answer and decision| Judge
     Judge --> Report[Validated report]
     Report --> DB[(SQLite)]
-    DB -->|Latest report| UI
     Report --> CLI
 ```
 
