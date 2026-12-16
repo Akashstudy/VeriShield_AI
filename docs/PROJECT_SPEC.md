@@ -22,13 +22,21 @@ Build a local lab for inspecting tool authorization decisions and reproducing be
 - Retrieve up to two authorized policy excerpts using local term overlap. Use a separate text-only answer step. Preserve source IDs and handle missing evidence.
 - Exercise interactive and scripted commands, local state isolation, denied requests, invalid arguments, provider failures and controlled policy inputs.
 
-## Planned work beyond Stage 2
+## Stage 3 acceptance criteria
+
+- Run a versioned Northstar dataset with 20 to 30 cases covering conversation, correctness, grounded policy answers, tools, refusals, clarification, and edge cases.
+- Validate case IDs and evaluator parameters before execution. Isolate each session and retain observed responses and traces, including setup turns.
+- Provide deterministic checks for answers, required information, response structure, tool behavior, refusals, and supporting evidence. Track pass, failure, and error counts by category and summarize agent latency.
+- Calculate refusal classification metrics only on cases with explicit reference labels and scorable predictions. Report labeled cases without a prediction and handle undefined metrics.
+- Save JSON reports with schema, dataset, provider, and evaluator metadata. Compare compatible reports by case ID and flag regressions. Keep the evaluation core independent of Streamlit and AgentShield.
+
+## Planned work beyond Stage 3
 
 **AgentShield** will extend the current role checks and scoped retrieval with data exposure checks and additional safeguards for untrusted input and tool execution. Keep the baseline comparison isolated to synthetic data and side-effect-free tools. Record policy decisions and actionable findings.
 
-**EvalForge** will extend the current invoice benchmark to compare baseline and hardened agents on identical inputs. Track task success, unauthorized actions, false refusals and retrieval quality with explicit denominators and case evidence.
+**EvalForge** will use compatible run comparisons to evaluate baseline and hardened agents on identical inputs. Track task success, unauthorized actions, false refusals and retrieval quality with explicit denominators and case evidence.
 
-**Shared infrastructure** will add reproducible run metadata and comparable reports. Keep the deterministic provider available for every release. Introduce FastAPI only once tested Python interfaces are stable and a separate client needs them.
+**Shared infrastructure** will expand benchmark reporting beyond the local JSON CLI. Keep the deterministic provider available for every release. Introduce FastAPI only once tested Python interfaces are stable and a separate client needs them.
 
 ## Deployment constraints
 

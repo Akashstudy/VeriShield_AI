@@ -4,6 +4,12 @@
 
 - Clarified the implemented demo and benchmark scope, planned release gates, engineering instructions, and development credit.
 
+### Stage 3 — EvalForge
+
+- Added a standalone evaluation harness with a 28-case Northstar dataset and eight deterministic evaluators.
+- Added JSON reports with response and tool traces, category pass rates, labeled refusal metrics, basic latency statistics, and run metadata.
+- Added a CLI to run benchmarks or compare compatible reports and flag case-level regressions.
+
 ### Stage 2 — Shared agent infrastructure
 
 - Added a Northstar operations CLI with deterministic planning, incident follow-ups and structured traces.

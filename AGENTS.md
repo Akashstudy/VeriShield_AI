@@ -17,7 +17,7 @@
 
 - Install development dependencies with `python -m pip install -e ".[dev]"`. Run `python -m pytest -q` from the repository root before merging.
 - Add regression tests for changes to behavior, permissions, data contracts, or error handling. Cover allowed, denied, and invalid requests where applicable. Use temporary SQLite files and mock hosted requests so tests require no credentials or network.
-- Exercise touched entry points. Use `python -m voiceguard` for the invoice benchmark, `python -m voiceguard.demo` for Northstar, and Streamlit's app tests for dashboard behavior.
+- Exercise touched entry points. Use `python -m voiceguard` for the invoice smoke benchmark, `python -m voiceguard.demo` for Northstar, `python -m voiceguard.evaluation run` for EvalForge, and Streamlit's app tests for dashboard behavior.
 
 ## Security
 

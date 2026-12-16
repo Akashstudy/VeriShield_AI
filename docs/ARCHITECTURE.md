@@ -1,6 +1,23 @@
 # Architecture
 
-One Python package provides a benchmark CLI, a Streamlit report viewer and a command-line operations assistant. The two paths share the identity, tool-call and validation models.
+One Python package provides the Northstar operations assistant, EvalForge benchmark CLI, and invoice smoke benchmark with a Streamlit report viewer. The package shares typed validation models across these paths.
+
+## Stage 3 EvalForge
+
+```mermaid
+flowchart LR
+    Dataset[Versioned JSON dataset] --> Runner[Independent evaluation runner]
+    Runner --> Session[Session factory]
+    Session --> Adapter[Northstar CLI adapter]
+    Adapter --> Agent[Fresh assistant per case]
+    Agent --> Responses[JSON response and tool trace]
+    Responses --> Scores[Deterministic checks]
+    Scores --> Report[Case results and aggregate metrics]
+    Report --> JSON[Versioned JSON report]
+    JSON --> Compare[Compatible run comparison]
+```
+
+The runner consumes fixture profiles and prompts through a session factory. It passes no expected answers, checks, or reference labels to the agent. The adapter returns JSON-shaped observations. Dataset interpretation, scoring, aggregation, and comparison run independently of the app and authorization implementation. The existing invoice smoke benchmark keeps its own SQLite format and dashboard. [EvalForge guide](EVALUATION.md)
 
 ## Stage 2 operations assistant
 

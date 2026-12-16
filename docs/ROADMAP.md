@@ -1,6 +1,6 @@
 # Release roadmap
 
-Stages 1 and 2 are untagged development checkpoints. Stage 1 delivered the two-case invoice benchmark, SQLite persistence, and Streamlit viewer. Stage 2 delivered the Northstar CLI, six synthetic tools, and scoped policy retrieval. Stage 2 verification ran offline with simulated hosted responses.
+Stages 1 through 3 are untagged development checkpoints. Stage 1 delivered the two-case invoice benchmark, SQLite persistence, and Streamlit viewer. Stage 2 delivered the Northstar CLI, six synthetic tools, and scoped policy retrieval. Stage 3 delivered the independent EvalForge harness, 28-case dataset, JSON reports, and run comparisons. Hosted verification used simulated HTTP responses.
 
 The following release gates are planned.
 

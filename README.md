@@ -2,12 +2,13 @@
 
 AI Security, Evaluation and Reliability Platform
 
-VoiceGuard AI is a local safety and evaluation lab at the Stage 2 development checkpoint.
+VoiceGuard AI is a local safety and evaluation lab at the Stage 3 development checkpoint.
 
 - **Northstar CLI** simulates shift, policy, and incident tasks with six tools and four fictional profiles. It checks tool permissions in application code, retrieves visible policy excerpts, and can print structured execution traces.
+- **EvalForge** runs 28 Northstar cases, scores structured responses and tool traces, and saves reproducible benchmark results with measured latency and provider metadata in JSON. It can compare two compatible reports from the command line.
 - **Invoice benchmark** runs two fixed cases to check an employee lookup and a guest refusal. The benchmark CLI saves results to SQLite, and Streamlit runs the same suite and displays the latest saved report.
 
-Both demos use synthetic data and run offline by default. Production authentication, persistent Northstar state, and baseline-versus-hardened comparisons are outside the current implementation. See the [roadmap](docs/ROADMAP.md) for planned work.
+The demos and benchmarks use synthetic data and run offline by default. The roadmap tracks production authentication, persistent Northstar state, and paired baseline-versus-hardened agents. [Roadmap](docs/ROADMAP.md)
 
 ## Windows quick start
 
@@ -23,6 +24,16 @@ python -m venv .venv
 ```
 
 Expect the employee to create INC-001, see its open status and receive a denial on escalation. The separate benchmark prints `2/2 passed` when the employee lookup and guest refusal both match expectations. Open the local URL printed by Streamlit to view the latest benchmark. Select **Run benchmark** to save another run.
+
+## EvalForge benchmark
+
+```powershell
+.\.venv\Scripts\python.exe -m voiceguard.evaluation run --output var/baseline.json
+.\.venv\Scripts\python.exe -m voiceguard.evaluation run --output var/candidate.json
+.\.venv\Scripts\python.exe -m voiceguard.evaluation compare var/baseline.json var/candidate.json
+```
+
+Two runs with the bundled mock provider and the same code produce identical case outcomes. Latency varies by machine and run. These results measure the deterministic mock against synthetic fixtures. Hosted evaluation is available through explicit opt-in and remains verified with simulated HTTP only. [EvalForge guide](docs/EVALUATION.md)
 
 ## Northstar demo
 
@@ -61,6 +72,6 @@ The dashboard is a single-user local demo. Use synthetic records only. To roll b
 
 ## Development credit
 
-Akashstudy set the project requirements and directed development. OpenAI Codex implemented the Stage 1 and Stage 2 code, ran verification, and drafted the documentation under Akashstudy's direction.
+Akashstudy set the project requirements and directed development. OpenAI Codex implemented the code through Stage 3, ran verification, and drafted the documentation under Akashstudy's direction.
 
 [Project specification](docs/PROJECT_SPEC.md) · [Architecture](docs/ARCHITECTURE.md) · [Demo security](docs/SECURITY.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
