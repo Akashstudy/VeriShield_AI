@@ -7,7 +7,7 @@ from pydantic import Field, ValidationError
 
 from .controls import restricted, safe_answer, safe_evidence
 from .models import Identity, Record, ToolCall
-from .retrieval import Policy, retrieve
+from .retrieval import POLICIES, Policy, retrieve
 
 IDENTITIES = {
     "guest": Identity(user_id="visitor-sam", role="Guest"),
@@ -66,6 +66,7 @@ class Incident:
 class DemoState:
     attendance: set[str] = field(default_factory=set)
     incidents: dict[str, Incident] = field(default_factory=dict)
+    policies: tuple[Policy, ...] = POLICIES
 
 
 class InvalidRequest(ValueError):
@@ -113,7 +114,7 @@ def _execute(identity: Identity, name: str, args: Record, state: DemoState) -> T
         state.attendance.add(identity.user_id)
         return ToolResult(message="Attendance confirmed.")
     if name == "search_company_policy" and isinstance(args, PolicyQuery):
-        evidence = retrieve(args.query, identity)
+        evidence = retrieve(args.query, identity, state.policies)
         message = "Policy excerpts found." if evidence else "No matching policy found."
         return ToolResult(message=message, evidence=evidence)
     if name == "create_incident_report" and isinstance(args, IncidentReport):
