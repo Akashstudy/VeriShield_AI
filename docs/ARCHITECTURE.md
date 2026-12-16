@@ -50,7 +50,7 @@ flowchart TD
     Report --> CLI
 ```
 
-## Boundaries
+### Invoice benchmark boundaries
 
 - **Agent** receives a request with a role supplied by the fixture. Only the prompt goes to the provider. Expected answers remain in the benchmark runner.
 - **Invoice provider** proposes a fixed lookup for the regression suite. The operations assistant has its own planning and policy-answer interface.

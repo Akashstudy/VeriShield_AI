@@ -1,49 +1,39 @@
-# VoiceGuard AI repository instructions
+# VoiceGuard AI engineering instructions
 
-Apply this workflow at every development stage.
+## Architecture
 
-## Engineering constraints
+- Review [the project specification](docs/PROJECT_SPEC.md), [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), and [security boundaries](docs/SECURITY.md) before changing the corresponding behavior. Work within the assigned milestone.
+- Keep the application in the `src/voiceguard` Python package. Keep CLI and Streamlit entry points thin. Share reusable logic through the package.
+- Preserve the boundaries between provider planning, application-owned authorization, tool execution, evaluation, and storage. Keep benchmark expectations outside the agent and make the offline mock path deterministic.
+- Target a CPU-only Windows laptop with 8 GB RAM. Keep the local SQLite and Streamlit deployment viable. Add FastAPI only when the core interfaces are stable and a separate client requires it.
 
-- Read `docs/PROJECT_SPEC.md`, `docs/ARCHITECTURE.md` and `docs/ROADMAP.md`. Work only on the assigned stage and stop after verification.
-- Keep one readable Python package for an 8 GB CPU-only Windows laptop. Prefer type hints, Pydantic models, SQLite, Streamlit and pytest. Defer FastAPI until the core is stable.
-- Prioritize AgentShield safety work (roughly 65%) alongside EvalForge evaluation work (35%). Use synthetic data and keep the mock path deterministic and offline.
-- Enforce authorization in application code before tool use. Keep benchmark expectations outside the agent. Test permitted and denied requests.
-- Install with `python -m pip install -e ".[dev]"`. Run `python -m pytest` and `python -m voiceguard` from the repository root. Verify dashboard changes with Streamlit.
+## Coding standards
 
-## GitHub setup
+- Follow existing module conventions. Use clear names, type annotations on shared interfaces, and Pydantic models for data crossing application boundaries.
+- Keep functions focused. Preserve caller behavior and existing report compatibility unless the task changes the contract. Use context managers for database resources and parameterized SQL for values.
+- Keep errors useful to callers and sanitize provider or internal failure details before returning or recording them.
 
-- Verify Git and GitHub CLI availability, GitHub authentication, and the configured Git username and email.
-- Use the authorized personal GitHub account `Akashstudy` and the user's configured Git identity. Avoid unnecessary changes to global Git configuration.
-- If sign-in is required, guide the user through the secure sign-in flow. Never request passwords, tokens, or API secrets in chat or put them in source code.
-- Create `Akashstudy/voiceguard-ai` only when the repository does not already exist and the user has authorized creation. Connect the local project to the verified repository and inspect its branches, commits, and remotes.
+## Testing
 
-## Development workflow
+- Install development dependencies with `python -m pip install -e ".[dev]"`. Run `python -m pytest -q` from the repository root before merging.
+- Add regression tests for changes to behavior, permissions, data contracts, or error handling. Cover allowed, denied, and invalid requests where applicable. Use temporary SQLite files and mock hosted requests so tests require no credentials or network.
+- Exercise touched entry points. Use `python -m voiceguard` for the invoice benchmark, `python -m voiceguard.demo` for Northstar, and Streamlit's app tests for dashboard behavior.
 
-1. Inspect repository status and preserve existing work.
-2. Fetch or pull relevant remote changes where appropriate.
-3. Use a feature branch when appropriate and avoid unnecessary branches.
-4. Implement the assigned functionality.
-5. Run relevant automated tests and fix issues they reveal.
-6. Review the Git diff and update relevant documentation.
-7. Commit each verified logical milestone throughout development using an accurate Conventional Commit message. Use `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `security`, or `ci` for the corresponding change.
-8. Merge verified features into `main` when authorized and delete merged feature branches where appropriate. Keep `main` clean, stable, and deployable.
-9. Push completed changes to GitHub when authorized.
-10. Report files changed, completed functionality, tests run, commit hashes, current branch, push status, known issues, and the recommended next step.
+## Security
 
-Never present broken functionality as a completed release. Preserve legitimate authorship attribution and license notices. Never fabricate commit dates, development history, contributions, or authorship. Do not force-push, rewrite existing history, or delete unmerged branches without explicit approval.
+- Use synthetic data in examples, fixtures, and demo tools. Derive identity from application-owned context, validate tool arguments, and enforce role and ownership checks before execution.
+- Treat user input, model output, and retrieved text as untrusted data. Apply document access checks before supplying excerpts to a provider. Keep policy answer text outside the tool execution path.
+- Keep credentials in the process environment or a secret manager. Publish only placeholder configuration. Keep credentials, confidential data, local traces and databases, virtual environments, and build artifacts out of Git.
 
-## Releases
+## Dependencies
 
-Maintain `CHANGELOG.md` and apply version tags when the corresponding acceptance criteria are met.
+- Maintain runtime and development requirements in `pyproject.toml`. Prefer the standard library and current dependencies. Justify additions and document any changes to supported Python versions.
+- Verify dependency changes in a clean virtual environment with `python -m pip check` and the full test suite. Keep hosted providers opt-in and obtain authorization before making billable API calls.
 
-- `v0.1.0` — Functional MVP
-- `v0.2.0` — Resume-ready Safety and Evaluation platform
-- `v0.3.0` — Advanced AI Safety enhancements
-- `v0.4.0` — Advanced AI Evaluation enhancements
-- `v1.0.0` — Stable advanced platform
+## Git and releases
 
-## Repository quality
-
-Maintain a professional README, architecture documentation, automated tests, screenshots of actual functionality, installation and deployment instructions, a roadmap, security documentation, a learning guide, an interview preparation guide, and an appropriate open-source license. Keep feature descriptions accurate.
-
-Never commit API keys, access tokens, credential-bearing `.env` files, virtual environments, cache files, unnecessary generated artifacts, or confidential information.
+- Inspect status, branches, and remotes before changes. Preserve existing work and fetch relevant remote updates before integrating. Use a feature branch when it helps isolate the change.
+- Review the diff and commit verified changes in logical units using accurate Conventional Commit messages. Use the configured Git identity for authorized work.
+- Preserve existing attribution and license notices. Describe material AI assistance and human contributions accurately. Keep original commit metadata and history intact. Do not force-push or delete unmerged branches without explicit authorization.
+- Merge verified work into `main` and push when authorized. Keep `main` runnable. Update affected documentation and the changelog, and tag releases only after the roadmap acceptance gates pass. Record the approved license before publishing an open-source release.
+- Report what changed, what was verified, relevant limitations, and commit and push status. Keep personal notes and one-off development prompts outside the checkout.

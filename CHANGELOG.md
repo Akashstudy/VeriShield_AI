@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Clarified the implemented demo and benchmark scope, planned release gates, engineering instructions, and development credit.
+
 ### Stage 2 — Shared agent infrastructure
 
 - Added a Northstar operations CLI with deterministic planning, incident follow-ups and structured traces.
