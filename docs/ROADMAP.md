@@ -2,7 +2,7 @@
 
 Stages 1 through 3 are untagged development checkpoints. Stage 1 delivered the two-case invoice benchmark, SQLite persistence, and Streamlit viewer. Stage 2 delivered the Northstar CLI, six synthetic tools, and scoped policy retrieval. Stage 3 delivered the independent EvalForge harness, 28-case dataset, JSON reports, and run comparisons. Hosted verification used simulated HTTP responses.
 
-Stage 4 added application-level controls, audit events and 24 paired AgentShield cases with a reproducible [technical report](SECURITY_REPORT.md). Stage 5 integrated the offline Streamlit MVP, persistent run history, and exports. The following milestones describe release acceptance gates.
+Stage 4 added application-level controls, audit events and 24 paired AgentShield cases with a reproducible [technical report](SECURITY_REPORT.md). Stage 5 integrated the offline Streamlit MVP, persistent run history, and exports. Stage 6 reviewed the controls and report integrity. Stage 7 prepared the portfolio candidate. Stage 7B published the [mock-only public demo](https://verishield-ai-portfolio.streamlit.app/) on Community Cloud. The following milestones describe release acceptance gates.
 
 | Milestone | Acceptance gate |
 | --- | --- |

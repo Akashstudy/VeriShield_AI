@@ -2,9 +2,11 @@
 
 **Protect. Verify. Evaluate.**
 
+[Live Demo on Streamlit Community Cloud](https://verishield-ai-portfolio.streamlit.app/)
+
 Tool-using AI assistants need application controls that can be tested independently of the model. VeriShield AI demonstrates how to enforce those controls and measure their effects in a fictional security operations workflow.
 
-VeriShield AI is an AI security, evaluation and reliability workbench with an interactive local dashboard and a bounded public portfolio demo. The first release candidate is **v0.1.0-rc.1**.
+VeriShield AI is an AI security, evaluation and reliability workbench with an interactive local dashboard and a bounded public portfolio demo. The first public portfolio release is **v0.1.0**.
 
 Run `python -m voiceguard.safety` after installation to compare the isolated baseline with the hardened Northstar assistant. AgentShield runs 24 fixed synthetic trials per configuration and writes a report under `var/agentshield/`. [Technical report](docs/SECURITY_REPORT.md) · [Threat model](docs/THREAT_MODEL.md) · [Limitations](docs/LIMITATIONS.md)
 
@@ -96,7 +98,7 @@ Hosted requests may incur charges. Planning sends the prompt and last incident I
 
 ## Deployment
 
-Use `public_demo.py` on Streamlit Community Cloud. It starts without configuration, caches the bundled mock results and presents fixed Playground scenarios. Download reports before the host process restarts. [Local preview and deployment instructions](docs/DEPLOYMENT.md)
+The public demo runs `public_demo.py` from `main` on Streamlit Community Cloud. It starts without configuration, caches the bundled mock results and presents fixed Playground scenarios. Browse the Benchmark Library and Threat Model in the sidebar. Download reports to keep them across host restarts. [Local preview and deployment instructions](docs/DEPLOYMENT.md)
 
 ![Public portfolio Overview captured from the local Streamlit app](docs/screenshots/portfolio-overview.png)
 

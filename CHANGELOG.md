@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.0
+
+- Deployed the synthetic portfolio demo to [Streamlit Community Cloud](https://verishield-ai-portfolio.streamlit.app/). Verified Linux startup, the live benchmarks, and all seven dashboard pages.
+- Added the Benchmark Library and Threat Model views, including a downloadable Northstar dataset and a safe error for missing documentation.
+- Configured an editable installation for the Community Cloud checkout and documented the verified host runtime and storage limits.
+
 ## v0.1.0-rc.1
 
 ### Portfolio release candidate

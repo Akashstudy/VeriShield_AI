@@ -1,6 +1,6 @@
 # Deploy the public portfolio demo
 
-Use one Streamlit Community Cloud app on Python 3.13. Deploy `public_demo.py` from the repository root. Community Cloud uses `requirements.txt` to install this project and its pinned direct dependencies from `pyproject.toml`. The app also reads the committed `.streamlit/config.toml`. [Dependency setup](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/app-dependencies) · [Repository layout](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/file-organization)
+The [live portfolio demo](https://verishield-ai-portfolio.streamlit.app/) runs on Streamlit Community Cloud using its Linux Python 3.14 runtime (observed version 3.14.11). It serves `public_demo.py` from `Akashstudy/voiceguard-ai` on `main`. Community Cloud uses `requirements.txt` to install this project and its pinned direct dependencies from `pyproject.toml`. The app also reads the committed `.streamlit/config.toml`. [Dependency setup](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/app-dependencies) · [Repository layout](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/file-organization)
 
 ## Preview locally
 
@@ -14,12 +14,12 @@ py -3.13 -m venv .venv
 
 Open the local URL printed by Streamlit. Check Overview, the canned Playground scenarios, the full and tool-use evaluation datasets, the Safety Lab comparison, and the Reports downloads.
 
-## Publish after approval
+## Recreate the deployment
 
-1. Review the release candidate and confirm the MIT license choice. Push the verified candidate to a GitHub branch when authorized.
-2. In Community Cloud select **Create app** and choose the GitHub repository `Akashstudy/voiceguard-ai`, the branch containing the verified commit, and `public_demo.py` as the entry point.
-3. In **Advanced settings** select Python **3.13** and leave **Secrets** empty. Review the host terms and choose **Deploy**. [Community Cloud deployment steps](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)
-4. Open the deployed URL in a fresh browser session and repeat the preview checks. In Safety Lab verify the results say deterministic mock. Try the employee escalation scenario and confirm the authorization decision is denied. Download a report before sharing the URL.
+1. In Community Cloud select **Create app** and choose `Akashstudy/voiceguard-ai`, branch `main`, and `public_demo.py` as the entry point.
+2. Select the available subdomain. The original deployment uses `verishield-ai-portfolio`.
+3. In **Advanced settings** select Python **3.14** and leave **Secrets** empty. Choose **Deploy**. [Community Cloud deployment steps](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)
+4. Open the deployed URL and repeat the preview checks. Verify the mock label, the hardened employee escalation denial, the benchmark library, the threat model and the report downloads.
 
 ## Configuration and storage
 
@@ -33,4 +33,6 @@ The public app reads bundled synthetic fixtures and keeps one benchmark snapshot
 
 The host manages capacity and can hibernate or restart the process. Treat this as a portfolio demo. Record the branch commit before updating. For rollback, point the published app at a branch carrying the previous verified release and repeat the smoke checks.
 
-The candidate was verified on Windows with Python 3.13 using a clean package install, Streamlit integration tests and browser captures from the loopback app. Complete the hosted smoke check after the first deployment.
+The local suite passed 181 tests on Windows with Python 3.13. The public Linux deployment showed 28/28 EvalForge cases, 18/18 hardened safety cases, and 6/6 legitimate cases. The hosted Playground denied the employee escalation. The browser check also reached the Benchmark Library, Threat Model and Reports export controls.
+
+During the first update, Cloud briefly served a newer entry point with an older installed package while dependencies rebuilt. The logs showed a successful rebuild and server restart, and the refreshed app loaded the new pages. After future updates, check **Manage app** for dependency completion before diagnosing a transient error.
