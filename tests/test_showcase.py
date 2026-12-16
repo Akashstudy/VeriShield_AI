@@ -31,7 +31,7 @@ def test_portfolio_pages_need_no_config_network_or_disk(tmp_path, monkeypatch):
             if page == "Safety Lab":
                 assert len(app.expander) == 11
             if page == "Reports":
-                assert len(app.get("download_button")) == 6
+                assert len(app.get("download_button")) == 7
                 assert all(button.proto.ignore_rerun for button in app.get("download_button"))
             if page == "Evaluations":
                 app.selectbox[0].set_value("Northstar — tool use").run()

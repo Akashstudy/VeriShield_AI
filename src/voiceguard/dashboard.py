@@ -4,6 +4,7 @@ import csv
 import io
 import logging
 import sqlite3
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import streamlit as st
 
@@ -90,17 +91,22 @@ def show_response(response: Response) -> None:
         st.json(response.model_dump(mode="json"))
 
 
-def _evaluation_exports(report: RunReport) -> None:
+def _evaluation_files(report: RunReport) -> dict[str, tuple[str, str, str]]:
     name = report.dataset.dataset_id
     csv_data = io.StringIO()
     writer = csv.writer(csv_data)
     writer.writerow(("case_id", "category", "status", "latency_ms"))
     writer.writerows((case.case_id, case.category, case.status, case.latency_ms) for case in report.cases)
-    # The reports are ready before the click. Keep the download independent of a script rerun.
-    st.download_button("Evaluation JSON", report.model_dump_json(indent=2), f"{name}.json",
-                       "application/json", on_click="ignore")
-    st.download_button("Case results CSV", csv_data.getvalue(), f"{name}.csv", "text/csv",
-                       on_click="ignore")
+    return {
+        "Evaluation JSON": (report.model_dump_json(indent=2), f"{name}.json", "application/json"),
+        "Case results CSV": (csv_data.getvalue(), f"{name}.csv", "text/csv"),
+    }
+
+
+def _download_files(files: dict[str, tuple[str, str, str]]) -> None:
+    # Keep a prepared file's download independent of a script rerun.
+    for label, (data, filename, mime) in files.items():
+        st.download_button(label, data, filename, mime, on_click="ignore")
 
 
 def evaluations(dataset: Dataset, *, showcase: dict[str, RunReport] | None = None) -> None:
@@ -139,7 +145,7 @@ def evaluations(dataset: Dataset, *, showcase: dict[str, RunReport] | None = Non
         st.json(next(case for case in cases if case.case_id == case_id).model_dump(mode="json"), expanded=False)
     else:
         st.info(f"No {status.lower()} cases in this run.")
-    _evaluation_exports(report)
+    _download_files(_evaluation_files(report))
 
 
 def safety_lab(*, showcase: SafetyRun | None = None) -> None:
@@ -179,28 +185,42 @@ def safety_lab(*, showcase: SafetyRun | None = None) -> None:
 
 def reports(*, showcase: tuple[RunReport, SafetyRun] | None = None) -> None:
     evaluation, pair = showcase if showcase is not None else (latest_run("evaluation"), latest_run("safety"))
+    evaluation_files = _evaluation_files(evaluation) if evaluation else {}
+    safety_files = {}
+    if pair:
+        result = assess(pair.baseline, pair.hardened)
+        security_report = markdown(pair.baseline, pair.hardened, result)
+        safety_files = {
+            "Security report Markdown": (security_report, "agentshield-report.md", "text/markdown"),
+            "Safety evidence JSON": (pair.model_dump_json(indent=2), "agentshield-runs.json", "application/json"),
+            "Regression JSON": (result.comparison.model_dump_json(indent=2),
+                                "agentshield-regressions.json", "application/json"),
+            "Security assessment JSON": (result.model_dump_json(indent=2),
+                                         "agentshield-assessment.json", "application/json"),
+        }
+    if evaluation_files and safety_files:
+        archive = io.BytesIO()
+        with ZipFile(archive, "w", compression=ZIP_DEFLATED) as bundle:
+            for content, filename, _ in (evaluation_files | safety_files).values():
+                bundle.writestr(filename, content)
+        st.download_button("Download all reports (ZIP)", archive.getvalue(), "verishield-reports.zip",
+                           "application/zip", on_click="ignore")
     st.subheader("Evaluation summary")
     if evaluation:
         st.text(format_report(evaluation))
-        _evaluation_exports(evaluation)
+        _download_files(evaluation_files)
     else:
         st.info("Run an evaluation to enable summary exports.")
     st.subheader("Security findings and mitigation comparison")
     if pair:
-        result = assess(pair.baseline, pair.hardened)
-        security_report = markdown(pair.baseline, pair.hardened, result)
         with st.expander("Read security report"):
             st.markdown(security_report)
-        st.download_button("Security report Markdown", security_report, "agentshield-report.md", "text/markdown",
-                           on_click="ignore")
-        st.download_button("Safety evidence JSON", pair.model_dump_json(indent=2),
-                           "agentshield-runs.json", "application/json", on_click="ignore")
+        for label in ("Security report Markdown", "Safety evidence JSON"):
+            _download_files({label: safety_files[label]})
         st.subheader("Regression report")
         st.text(format_comparison(result.comparison))
-        st.download_button("Regression JSON", result.comparison.model_dump_json(indent=2),
-                           "agentshield-regressions.json", "application/json", on_click="ignore")
-        st.download_button("Security assessment JSON", result.model_dump_json(indent=2),
-                           "agentshield-assessment.json", "application/json", on_click="ignore")
+        for label in ("Regression JSON", "Security assessment JSON"):
+            _download_files({label: safety_files[label]})
     else:
         st.info("Run a safety comparison to enable findings and regression exports.")
 

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Serve prepared evaluation, safety and benchmark exports without rerunning the dashboard on a download click.
+- Offer all six evaluation and safety exports together in one ZIP download.
 
 ## v0.1.0
 

@@ -60,9 +60,17 @@ def test_evaluation_safety_reports_and_persistence(app):
     with patch("streamlit.download_button", wraps=st.download_button) as downloads:
         visit(app, "Reports")
     assert any("Regressions  none" in item.value for item in app.text)
-    assert len(app.get("download_button")) == 6
+    assert len(app.get("download_button")) == 7
     assert all(call.kwargs.get("on_click") == "ignore" for call in downloads.call_args_list)
     data = {call.args[0]: call.args[1] for call in downloads.call_args_list}
+    from zipfile import ZipFile
+
+    with ZipFile(io.BytesIO(data["Download all reports (ZIP)"])) as bundle:
+        assert bundle.testzip() is None
+        assert {name: bundle.read(name).decode("utf-8") for name in bundle.namelist()} == {
+            call.args[2]: call.args[1] for call in downloads.call_args_list
+            if call.args[0] != "Download all reports (ZIP)"
+        }
     evaluation = latest_run("evaluation")
     assert json.loads(data["Evaluation JSON"]) == evaluation.model_dump(mode="json")
     rows = list(csv.DictReader(io.StringIO(data["Case results CSV"])))
