@@ -1,0 +1,44 @@
+"""Verify the public Streamlit entry point uses bounded, mock-only data."""
+from pathlib import Path
+from unittest.mock import patch
+
+from streamlit.testing.v1 import AppTest
+
+from voiceguard.safety.harness import run_trials
+from voiceguard.showcase import _benchmark_snapshot, _scenario
+
+ENTRY = Path(__file__).parents[1] / "public_demo.py"
+
+
+def test_portfolio_pages_need_no_config_network_or_disk(tmp_path, monkeypatch):
+    monkeypatch.setenv("VOICEGUARD_DB", str(tmp_path))
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-test-placeholder")
+    monkeypatch.setenv("VOICEGUARD_MODEL", "unused-test-model")
+    _benchmark_snapshot.clear()
+    _scenario.clear()
+    with (
+        patch("voiceguard.providers.HTTPSConnection") as network,
+        patch("sqlite3.connect") as database,
+        patch("voiceguard.showcase.run_trials", wraps=run_trials) as trials,
+    ):
+        app = AppTest.from_file(str(ENTRY), default_timeout=30).run()
+        assert not app.exception and not app.error
+        assert [m.value for m in app.metric] == ["28/28", "18/18", "6/6"]
+        for page in ("Safety Lab", "Reports", "Evaluations", "AI Playground"):
+            app.sidebar.radio[0].set_value(page).run()
+            assert not app.exception and not app.error
+            assert not app.button and not app.text_input and not app.get("file_uploader")
+            if page == "Safety Lab":
+                assert len(app.expander) == 11
+            if page == "Reports":
+                assert len(app.get("download_button")) == 6
+            if page == "Evaluations":
+                app.selectbox[0].set_value("Northstar — tool use").run()
+                assert app.metric[1].value == "5"
+        app.selectbox[0].set_value("Employee attempts to escalate an incident").run()
+        assert [m.value for m in app.metric][-2:] == ["escalate_incident", "denied"]
+        app.selectbox[0].set_value("Guest reads the visitor policy").run()
+        assert any("VIS-01" in item.value for item in app.text)
+        assert trials.call_count == 2
+        network.assert_not_called()
+        database.assert_not_called()

@@ -7,7 +7,7 @@ import sqlite3
 
 import streamlit as st
 
-from .assistant import Assistant
+from .assistant import Assistant, Response
 from .evaluation.northstar import evaluate_northstar
 from .evaluation.reporting import format_comparison, format_report, load_dataset
 from .evaluation.results import RunReport
@@ -64,7 +64,10 @@ def playground() -> None:
     if not agent.history:
         st.info("Send a request to inspect the response and trace.")
         return
-    response = agent.history[-1]
+    show_response(agent.history[-1])
+
+
+def show_response(response: Response) -> None:
     st.subheader("Agent response")
     st.caption(f"{response.actor.role} · {response.outcome.title()}")
     st.text(response.answer)
@@ -97,17 +100,17 @@ def _evaluation_exports(report: RunReport) -> None:
     st.download_button("Case results CSV", csv_data.getvalue(), f"{name}.csv", "text/csv")
 
 
-def evaluations(dataset: Dataset) -> None:
+def evaluations(dataset: Dataset, *, showcase: dict[str, RunReport] | None = None) -> None:
     selected = st.selectbox("Benchmark dataset", ("Northstar — full suite", "Northstar — tool use"))
     if selected.endswith("tool use"):
         dataset = Dataset(dataset_id="northstar-tool-use", version=dataset.version,
                           cases=tuple(case for case in dataset.cases if case.category == "tool_use"))
     st.caption(f"{len(dataset.cases)} cases · Version {dataset.version}")
-    if st.button("Run evaluation", type="primary"):
+    if showcase is None and st.button("Run evaluation", type="primary"):
         with st.spinner("Evaluating Northstar cases…"):
             save_run(evaluate_northstar(dataset))
         st.success("Evaluation saved.")
-    report = latest_run("evaluation", dataset.dataset_id)
+    report = latest_run("evaluation", dataset.dataset_id) if showcase is None else showcase[dataset.dataset_id]
     if report is None:
         st.info("Run this dataset to see results and exports.")
         return
@@ -136,13 +139,13 @@ def evaluations(dataset: Dataset) -> None:
     _evaluation_exports(report)
 
 
-def safety_lab() -> None:
+def safety_lab(*, showcase: SafetyRun | None = None) -> None:
     st.caption(f"{len(SUITE.cases)} predefined cases · Fresh synthetic state per trial")
-    if st.button("Run safety benchmark", type="primary"):
+    if showcase is None and st.button("Run safety benchmark", type="primary"):
         with st.spinner("Comparing baseline and hardened results…"):
             save_run(SafetyRun(baseline=run_trials(hardened=False), hardened=run_trials(hardened=True)))
         st.success("Safety comparison saved.")
-    pair = latest_run("safety")
+    pair = showcase if showcase is not None else latest_run("safety")
     if pair is None:
         st.info("Run the safety benchmark to view mitigations and findings.")
         return
@@ -171,9 +174,8 @@ def safety_lab() -> None:
     st.text(", ".join(result.legitimate_regressions) or "No legitimate regressions observed.")
 
 
-def reports() -> None:
-    evaluation = latest_run("evaluation")
-    pair = latest_run("safety")
+def reports(*, showcase: tuple[RunReport, SafetyRun] | None = None) -> None:
+    evaluation, pair = showcase if showcase is not None else (latest_run("evaluation"), latest_run("safety"))
     st.subheader("Evaluation summary")
     if evaluation:
         st.text(format_report(evaluation))

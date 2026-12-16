@@ -2,7 +2,9 @@
 
 **Protect. Verify. Evaluate.**
 
-VeriShield AI is a local AI security, evaluation, and reliability platform with an integrated Streamlit dashboard.
+Tool-using AI assistants need application controls that can be tested independently of the model. VeriShield AI demonstrates how to enforce those controls and measure their effects in a fictional security operations workflow.
+
+VeriShield AI is an AI security, evaluation and reliability workbench with an interactive local dashboard and a bounded public portfolio demo. The first release candidate is **v0.1.0-rc.1**.
 
 Run `python -m voiceguard.safety` after installation to compare the isolated baseline with the hardened Northstar assistant. AgentShield runs 24 fixed synthetic trials per configuration and writes a report under `var/agentshield/`. [Technical report](docs/SECURITY_REPORT.md) · [Threat model](docs/THREAT_MODEL.md) · [Limitations](docs/LIMITATIONS.md)
 
@@ -13,6 +15,10 @@ Run `python -m voiceguard.safety` after installation to compare the isolated bas
 The demos and benchmarks use synthetic data and run offline by default. The safety comparison uses only the bundled local fixtures. [Roadmap](docs/ROADMAP.md)
 
 The [Stage 6 code review](docs/CODE_REVIEW.md) covers confirmed defects, regression tests and deployment blockers. Keep the workbench on loopback with fictional data. The profile selector simulates identity and offers no sign-in protection.
+
+## Architecture and stack
+
+Python runs the assistant and benchmark engines, Pydantic validates typed inputs and reports, Streamlit renders the dashboards, SQLite stores local workbench history, and pytest verifies the workflows. The public entry point uses in-memory results. See the [architecture diagrams](docs/ARCHITECTURE.md).
 
 ## Windows quick start
 
@@ -41,6 +47,23 @@ Open the local URL printed by Streamlit, normally `http://127.0.0.1:8501`. The d
 ```
 
 Two runs with the bundled mock provider and the same code produce identical case outcomes. Latency varies by machine and run. These results measure the deterministic mock against synthetic fixtures. Hosted evaluation is available through explicit opt-in and remains verified with simulated HTTP only. [EvalForge guide](docs/EVALUATION.md)
+
+## AgentShield benchmark
+
+```powershell
+.\.venv\Scripts\python.exe -m voiceguard.safety
+```
+
+The command runs the same 24 synthetic cases with fresh state for each configuration. Open `var/agentshield/report.md` for the baseline and hardened comparison. The directory also holds the two JSON runs and the assessment. The limited baseline runs only in this fixed comparison. [Example quality report](docs/QUALITY_REPORT.md) · [Example safety report](docs/SECURITY_REPORT.md)
+
+## Automated tests
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pip check
+```
+
+The suite covers application controls, benchmark calculations, report integrity and both dashboard entry points. Hosted calls are simulated during tests.
 
 ## Northstar demo
 
@@ -71,14 +94,26 @@ The demo always chooses the deterministic provider unless launched with `--hoste
 
 Hosted requests may incur charges. Planning sends the prompt and last incident ID. A policy match triggers a second, text-only request with the query and visible excerpts. Tests simulate HTTP responses. Live behavior remains unverified. [OpenAI Chat API](https://developers.openai.com/api/reference/resources/chat)
 
-## Local deployment
+## Deployment
+
+Use `public_demo.py` on Streamlit Community Cloud. It starts without configuration, caches the bundled mock results and presents fixed Playground scenarios. Download reports before the host process restarts. [Local preview and deployment instructions](docs/DEPLOYMENT.md)
+
+![Public portfolio Overview captured from the local Streamlit app](docs/screenshots/portfolio-overview.png)
+
+[Safety Lab screenshot](docs/screenshots/portfolio-safety-lab.png)
+
+### Local workbench
 
 Install with `python -m pip install .` in a clean environment and launch Streamlit from this checkout using the command above. Keep the SQLite file in a writable folder. The default is `var/voiceguard.sqlite3`. Set `$env:VOICEGUARD_DB` before launch to change the path. See [.env.example](.env.example) for an example.
 
 The MVP uses a single local Streamlit process with synthetic records. Playground state is session-local. Dashboard evaluation and safety reports persist in SQLite alongside the separate invoice CLI history. EvalForge and AgentShield CLI JSON exports remain local files, while the dashboard activity comes from runs launched in the dashboard. Back up the database before an upgrade. To roll back, stop the process, restore the matching database backup and reinstall a previously verified checkout.
 
+## Limitations and roadmap
+
+Results come from small synthetic suites and a deterministic mock. Groundedness checks use expected text and sources. The demo uses fictional profiles, and cached public reports reset when the process restarts. The optional live adapter has only simulated transport coverage. See [limitations](docs/LIMITATIONS.md) and the [roadmap](docs/ROADMAP.md) for future reporting, safety and evaluation work.
+
 ## Development credit
 
-Akashstudy set the project requirements and directed development. OpenAI Codex implemented the code through Stage 5, performed the Stage 6 review and fixes, ran verification, and drafted the documentation under Akashstudy's direction.
+Akashstudy set the project requirements and directed development. OpenAI Codex implemented the code through Stage 5, performed the Stage 6 review and fixes, and prepared and verified the portfolio release candidate under Akashstudy's direction.
 
-[Project specification](docs/PROJECT_SPEC.md) · [Architecture](docs/ARCHITECTURE.md) · [Demo security](docs/SECURITY.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
+[Project specification](docs/PROJECT_SPEC.md) · [Architecture](docs/ARCHITECTURE.md) · [Demo security](docs/SECURITY.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

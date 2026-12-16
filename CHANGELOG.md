@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## v0.1.0-rc.1
+
+### Portfolio release candidate
+
+- Added a separate mock-only Streamlit entry point with fixed hardened scenarios, bounded process-local caching and no database or credential configuration.
+- Prepared Community Cloud deployment instructions, pinned direct dependencies and included reproducible benchmark examples.
+- Added public-dashboard coverage for network, SQLite, scenario and report boundaries.
 
 ### Stage 6 — Code review, security audit and testing
 

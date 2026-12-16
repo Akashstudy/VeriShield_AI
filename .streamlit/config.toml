@@ -8,3 +8,12 @@ font = "sans serif"
 
 [browser]
 gatherUsageStats = false
+
+[server]
+headless = true
+enableCORS = true
+enableXsrfProtection = true
+maxUploadSize = 1
+
+[client]
+showErrorDetails = "none"

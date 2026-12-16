@@ -2,6 +2,21 @@
 
 One Python package provides the Northstar operations assistant, EvalForge and AgentShield runners, an invoice smoke CLI, and an integrated Streamlit workbench.
 
+## Portfolio deployment
+
+```mermaid
+flowchart LR
+    Visitor[Browser] --> Public[Streamlit public_demo.py]
+    Public --> Scenario[Fixed hardened scenarios]
+    Public --> Bench[Bundled EvalForge and AgentShield suites]
+    Scenario --> Cache[Bounded process-local cache]
+    Bench --> Cache
+    Cache --> View[Dashboard views and downloadable reports]
+    Local[Local dashboard.py] --> SQLite[(Local SQLite history)]
+```
+
+The public entry point shares presentation code with the local workbench. It caches validated benchmark results in memory. The local dashboard accepts operator input and persists runs separately. [Deployment guide](DEPLOYMENT.md)
+
 ## Stage 5 dashboard
 
 `dashboard.py` launches the presentation module. Evaluations and Safety Lab call the existing mock and fixed-suite runners. Each safety pair is saved in a single SQLite row. The Overview and Reports pages read persisted dashboard runs. The playground uses a separate hardened assistant per selected profile and session. Its state resets when the profile changes or the operator selects Reset session.

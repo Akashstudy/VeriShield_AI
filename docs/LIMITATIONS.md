@@ -1,4 +1,6 @@
-# Stage 4 limitations
+# Demo limitations
+
+The public portfolio entry point uses a fixed synthetic workload and process-local cache. Download reports to retain them across host restarts. The interactive local workbench and its SQLite history are intended for one operator on loopback.
 
 - **Identity and isolation.** Anyone who runs the CLI can choose a fictional profile. Local process and file access are trusted. The program offers no production authentication, tenant isolation, or tamper-resistant audit trail.
 - **Controlled baseline.** The simulator deliberately applies a coarse guest gate and accepts valid staff proposals with limited checks. Its failures illustrate design choices. The comparison cannot establish the presence of those weaknesses in an earlier product release or an external system.
