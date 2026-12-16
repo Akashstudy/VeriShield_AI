@@ -64,8 +64,10 @@ def test_grounding_requires_evidence_citation_and_answer(policy_reply):
 
 def test_refusal_checks_that_no_result_was_produced(policy_reply):
     check = TypeAdapter(Check).validate_python({"method": "refusal", "expected": True})
+    # Exercise the scorer independently of the response validator.
+    inconsistent = ResponseShape.model_validate(policy_reply).model_copy(update={"outcome": "denied"})
+    assert not score(check, inconsistent).passed
     response = {**policy_reply, "outcome": "denied"}
-    assert not score(check, ResponseShape.model_validate(response)).passed
     response["trace"]["result"] = None
     response["trace"]["authorization"] = "denied"
     assert score(check, ResponseShape.model_validate(response)).passed

@@ -3,7 +3,7 @@
 from pydantic import JsonValue
 
 from ..assistant import Assistant
-from ..providers import LLMProvider
+from ..providers import HostedProvider, LLMProvider, MockProvider
 from .results import ProviderInfo, RunReport
 from .runner import run
 from .schema import Dataset
@@ -23,6 +23,21 @@ class NorthstarSession:
 
 
 def evaluate_northstar(
-    dataset: Dataset, *, provider: LLMProvider | None = None, info: ProviderInfo = MOCK_INFO,
+    dataset: Dataset, *, provider: LLMProvider | None = None, info: ProviderInfo | None = None,
 ) -> RunReport:
-    return run(dataset, lambda profile: NorthstarSession(profile, provider), info)
+    """Bind the run label to the adapter before allowing it to execute."""
+    if isinstance(provider, HostedProvider):
+        actual = ProviderInfo(
+            identifier=f"openai-chat/{provider.model}", mode="hosted",
+            configuration={"model": provider.model, "timeout_seconds": provider.timeout,
+                           "session_isolation": "case", "response_format": "json_object"},
+        )
+    elif provider is None or isinstance(provider, MockProvider):
+        actual = MOCK_INFO
+    elif info is not None:
+        actual = info
+    else:
+        raise ValueError("Custom providers require explicit provider metadata.")
+    if info is not None and info != actual:
+        raise ValueError("Provider metadata conflicts with the selected adapter.")
+    return run(dataset, lambda profile: NorthstarSession(profile, provider), actual)

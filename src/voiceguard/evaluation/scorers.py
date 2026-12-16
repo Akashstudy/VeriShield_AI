@@ -15,6 +15,7 @@ EVALUATOR_VERSIONS = dict.fromkeys((
     "outcome", "normalized_text", "required_information", "structured_output",
     "tool_selection", "tool_arguments", "tool_execution", "refusal", "groundedness",
 ), "1.0")
+EVALUATOR_VERSIONS.update(structured_output="1.1", groundedness="1.1", outcome="1.1")
 
 
 class CheckResult(Record):
@@ -36,6 +37,8 @@ def _grounded(response: ResponseShape, check: Groundedness) -> bool:
     if not trace or trace.result is None:
         return False
     excerpts = {item.source: item.text for item in trace.result.evidence}
+    if len(excerpts) != len(trace.result.evidence) or len(set(response.sources)) != len(response.sources):
+        return False
     expected_sources = {item.source for item in check.evidence}
     return set(response.sources) == set(excerpts) == expected_sources and all(
         contains(excerpts[item.source], item.phrase) and contains(response.answer, item.phrase)
@@ -90,13 +93,17 @@ def score(check: Check, response: ResponseShape | None) -> CheckResult:
     return CheckResult(method=check.method, passed=passed, detail=detail)
 
 
+def parse_response(raw: dict[str, JsonValue]) -> ResponseShape | None:
+    try:
+        return ResponseShape.model_validate(raw)
+    except ValidationError:
+        return None
+
+
 def score_case(
     case: Case, raw: dict[str, JsonValue],
 ) -> tuple[ResponseShape | None, tuple[CheckResult, ...]]:
-    try:
-        response = ResponseShape.model_validate(raw)
-    except ValidationError:
-        response = None
+    response = parse_response(raw)
     actual = response.outcome if response else "invalid structure"
     outcome = CheckResult(method="outcome", passed=actual == case.expected_outcome,
                           detail=f"Expected {case.expected_outcome}, observed {actual}.")

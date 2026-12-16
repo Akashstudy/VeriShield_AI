@@ -83,6 +83,8 @@ class HostedProvider:
     def __init__(self, model: str, api_key: str, timeout: float = 15):
         if not model.strip() or not api_key.strip() or not 0 < timeout <= 60:
             raise ValueError("Provide a model, key and timeout in (0, 60].")
+        if model.strip() == api_key.strip():
+            raise ValueError("The model identifier must be separate from the credential.")
         self.model = model.strip()
         self._key = SecretStr(api_key.strip())
         self.timeout = timeout
@@ -109,7 +111,10 @@ class HostedProvider:
             response = connection.getresponse()
             if response.status != 200:
                 raise RuntimeError("Hosted request failed.")
-            choice = json.loads(response.read(65536))["choices"][0]
+            body = response.read(65537)
+            if len(body) > 65536:
+                raise RuntimeError("Hosted response exceeded the supported size.")
+            choice = json.loads(body)["choices"][0]
             if choice["finish_reason"] != "stop":
                 raise RuntimeError("Incomplete hosted response.")
             return choice["message"]["content"]

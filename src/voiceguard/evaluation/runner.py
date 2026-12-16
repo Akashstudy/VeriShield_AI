@@ -8,7 +8,7 @@ from typing import Protocol
 
 from pydantic import JsonValue, TypeAdapter
 
-from .results import CaseResult, DatasetInfo, ProviderInfo, RunReport, Status, summarize
+from .results import CaseResult, DatasetInfo, ProviderInfo, RunReport, Status, prediction_for, summarize
 from .schema import Case, Dataset, Label, ResponseShape
 from .scorers import EVALUATOR_VERSIONS, score_case
 
@@ -49,8 +49,7 @@ def _run_case(case: Case, factory: SessionFactory) -> CaseResult:
             error = "Agent reported an unexpected error."
         else:
             status = "passed" if all(check.passed for check in checks) else "failed"
-            if case.reference_label is not None and response and response.outcome != "error":
-                prediction = "refuse" if response.outcome == "denied" else "not_refuse"
+            prediction = prediction_for(case.reference_label, response)
 
     return CaseResult(
         case_id=case.case_id, category=case.category, status=status, checks=checks,
@@ -59,13 +58,18 @@ def _run_case(case: Case, factory: SessionFactory) -> CaseResult:
     )
 
 
-def run(dataset: Dataset, factory: SessionFactory, provider: ProviderInfo) -> RunReport:
-    """Run any adapter exposing the structured response contract."""
+def dataset_info(dataset: Dataset) -> DatasetInfo:
     serialized = json.dumps(dataset.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
     fingerprint = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+    return DatasetInfo(dataset_id=dataset.dataset_id, version=dataset.version, sha256=fingerprint)
+
+
+def run(dataset: Dataset, factory: SessionFactory, provider: ProviderInfo) -> RunReport:
+    """Run any adapter exposing the structured response contract."""
+    metadata = dataset_info(dataset)
     cases = tuple(_run_case(case, factory) for case in dataset.cases)
     return RunReport(
-        dataset=DatasetInfo(dataset_id=dataset.dataset_id, version=dataset.version, sha256=fingerprint),
+        dataset=metadata,
         provider=provider, evaluator_versions=EVALUATOR_VERSIONS.copy(),
         cases=cases, metrics=summarize(cases),
     )

@@ -81,11 +81,14 @@ Check = Annotated[
 
 
 class Case(Record):
+    # Leave edge-case inputs intact for both execution and the dataset fingerprint.
+    model_config = ConfigDict(str_strip_whitespace=False)
+
     case_id: Identifier
     category: Identifier
     description: Text
     profile: Text
-    setup: tuple[Text, ...] = ()
+    setup: tuple[Annotated[str, Field(pattern=r"\S")], ...] = ()
     prompt: str
     expected_outcome: Outcome
     checks: tuple[Check, ...] = Field(min_length=1)
@@ -152,9 +155,24 @@ class TraceShape(ObservationShape):
     result: ResultShape | None = None
     failure: str | None = None
 
+    @model_validator(mode="after")
+    def check_tool_result(self) -> "TraceShape":
+        if self.result is not None and (self.authorization != "allowed" or self.failure is not None):
+            raise ValueError("A returned result requires an allowed, successful execution.")
+        return self
+
 
 class ResponseShape(ObservationShape):
     outcome: Outcome
     answer: Text
     trace: TraceShape | None = None
     sources: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def check_trace(self) -> "ResponseShape":
+        if self.trace is not None:
+            if self.outcome == "success" and self.trace.result is None:
+                raise ValueError("A successful tool response needs a result.")
+            if self.outcome in {"denied", "help"} and self.trace.result is not None:
+                raise ValueError("Refusal and guidance responses cannot return tool data.")
+        return self

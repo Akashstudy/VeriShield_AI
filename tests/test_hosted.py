@@ -58,3 +58,18 @@ def test_hosted_failures_stop_before_execution(connection, status, body):
 def test_configuration_is_required():
     with pytest.raises(ValueError):
         HostedProvider("", "")
+
+
+def test_model_metadata_cannot_duplicate_the_configured_key():
+    with pytest.raises(ValueError, match="identifier") as error:
+        HostedProvider("fake-review-value", "fake-review-value")
+    assert "fake-review-value" not in str(error.value)
+
+
+def test_oversized_valid_response_is_rejected_without_a_tool_call(connection):
+    response = connection.getresponse.return_value
+    response.status = 200
+    response.read.return_value = completion({"name": "confirm_attendance", "arguments": {}}).ljust(65537)
+    reply = Assistant("employee", HostedProvider("test-model", "fixture")).ask("confirm attendance")
+    assert reply.outcome == "error" and reply.trace is None
+    connection.close.assert_called_once()

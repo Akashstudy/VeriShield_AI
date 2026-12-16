@@ -4,35 +4,29 @@ import argparse
 import os
 from pathlib import Path
 
+from pydantic import ValidationError
+
 from ..providers import HostedProvider
 from ..tools import IDENTITIES
-from .northstar import MOCK_INFO, evaluate_northstar
+from .northstar import evaluate_northstar
 from .reporting import compare, format_comparison, format_report, load_dataset, load_report, save_report
-from .results import ProviderInfo
 
 
 def _run_command(args: argparse.Namespace) -> int:
     dataset = load_dataset(args.dataset)
-    unknown = sorted({case.profile for case in dataset.cases} - IDENTITIES.keys())
-    if unknown:
-        raise ValueError(f"Unknown Northstar profile(s): {', '.join(unknown)}")
+    if any(case.profile not in IDENTITIES for case in dataset.cases):
+        raise ValueError("Invalid Northstar profile in the dataset.")
     if args.dataset and args.output.resolve() == args.dataset.resolve():
         raise ValueError("The output report must use a different path from the dataset.")
 
     provider = None
-    info = MOCK_INFO
     if args.hosted:
         model = os.getenv("VOICEGUARD_MODEL", "").strip()
         key = os.getenv("OPENAI_API_KEY", "")
         if not model or not key.strip():
             raise ValueError("Hosted mode requires VOICEGUARD_MODEL and OPENAI_API_KEY.")
         provider = HostedProvider(model, key)
-        info = ProviderInfo(
-            identifier=f"openai-chat/{model}", mode="hosted",
-            configuration={"model": model, "timeout_seconds": provider.timeout,
-                           "session_isolation": "case", "response_format": "json_object"},
-        )
-    report = evaluate_northstar(dataset, provider=provider, info=info)
+    report = evaluate_northstar(dataset, provider=provider)
     save_report(args.output, report)
     print(format_report(report))
     print(f"JSON report  {args.output}")
@@ -56,6 +50,9 @@ def main() -> int:
         result = compare(load_report(args.baseline), load_report(args.candidate))
         print(format_comparison(result))
         return int(bool(result.regressions))
+    except ValidationError as exc:
+        issue = exc.errors(include_input=False, include_context=False)[0]
+        parser.error(f"Invalid dataset or report ({issue['type']}). Check the schema and case evidence.")
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
 
