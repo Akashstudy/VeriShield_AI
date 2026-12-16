@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "voiceguard-ai"
 version = "0.1.0.dev1"
-description = "AI Security, Evaluation and Reliability Platform"
+description = "VeriShield AI — AI security, evaluation, and reliability platform. Protect. Verify. Evaluate."
 requires-python = ">=3.11"
 dependencies = [
     "pydantic>=2.10,<3",

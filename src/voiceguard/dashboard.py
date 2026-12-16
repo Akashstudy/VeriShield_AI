@@ -1,4 +1,4 @@
-"""Streamlit views for the offline VoiceGuard MVP."""
+"""Streamlit views for the offline VeriShield AI MVP."""
 
 import csv
 import io
@@ -200,15 +200,15 @@ def reports() -> None:
 
 
 def main() -> None:
-    st.set_page_config(page_title="VoiceGuard AI", layout="wide")
+    st.set_page_config(page_title="VeriShield AI", layout="wide")
     with st.sidebar:
-        st.title("VoiceGuard AI")
-        st.caption("Agent assurance workbench")
+        st.title("VeriShield AI")
+        st.caption("Protect. Verify. Evaluate.")
         page = st.radio("Workspace", PAGES, label_visibility="collapsed")
         st.divider()
         st.caption("LOCAL SIMULATION · MOCK PROVIDER")
     st.title(page)
-    st.caption("VoiceGuard AI  /  Synthetic data  /  Deterministic mock provider")
+    st.caption("VeriShield AI  /  Synthetic data  /  Deterministic mock provider")
     try:
         if page == "Overview":
             overview()

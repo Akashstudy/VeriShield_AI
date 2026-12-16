@@ -1,4 +1,6 @@
-# VoiceGuard AI — AI Security, Evaluation and Reliability Platform
+# VeriShield AI — AI Security, Evaluation and Reliability Platform
+
+**Protect. Verify. Evaluate.**
 
 ## Purpose
 

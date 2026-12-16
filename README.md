@@ -1,8 +1,8 @@
-# VoiceGuard AI
+# VeriShield AI
 
-AI Security, Evaluation and Reliability Platform
+**Protect. Verify. Evaluate.**
 
-VoiceGuard AI is a local safety and evaluation lab with an integrated Streamlit MVP.
+VeriShield AI is a local AI security, evaluation, and reliability platform with an integrated Streamlit dashboard.
 
 Run `python -m voiceguard.safety` after installation to compare the isolated baseline with the hardened Northstar assistant. AgentShield runs 24 fixed synthetic trials per configuration and writes a report under `var/agentshield/`. [Technical report](docs/SECURITY_REPORT.md) · [Threat model](docs/THREAT_MODEL.md) · [Limitations](docs/LIMITATIONS.md)
 
@@ -14,7 +14,7 @@ The demos and benchmarks use synthetic data and run offline by default. The safe
 
 ## Windows quick start
 
-Use Python 3.11 or newer. From the repository root in PowerShell, run
+Use Python 3.11 or newer. The distribution name `voiceguard-ai` and the Python module `voiceguard` are retained for compatibility. From the repository root in PowerShell, run
 
 ```powershell
 python -m venv .venv

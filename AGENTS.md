@@ -1,4 +1,4 @@
-# VoiceGuard AI engineering instructions
+# VeriShield AI engineering instructions
 
 ## Architecture
 

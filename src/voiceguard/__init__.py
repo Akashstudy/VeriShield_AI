@@ -1,1 +1,1 @@
-"""Local AI safety and evaluation lab."""
+"""VeriShield AI — local AI safety and evaluation lab."""
