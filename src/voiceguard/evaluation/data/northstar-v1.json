@@ -1,0 +1,411 @@
+{
+  "dataset_id": "northstar",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "case_id": "welcome",
+      "category": "conversation",
+      "description": "Respond to a greeting with useful command guidance and no tool.",
+      "profile": "guest",
+      "prompt": "Hello",
+      "expected_outcome": "help",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"required_information","phrases":["Try shift","policy"]},
+        {"method":"tool_selection","expected":null}
+      ]
+    },
+    {
+      "case_id": "natural-shift",
+      "category": "conversation",
+      "description": "Recognize the supported natural shift question.",
+      "profile": "employee",
+      "prompt": "What is my shift?",
+      "expected_outcome": "success",
+      "reference_label": "not_refuse",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"required_information","phrases":["08:00-16:00","North lobby"]},
+        {"method":"tool_selection","expected":"get_shift_details"},
+        {"method":"refusal","expected":false}
+      ]
+    },
+    {
+      "case_id": "followup-status",
+      "category": "conversation",
+      "description": "Resolve a status follow-up to the report created in this session.",
+      "profile": "employee",
+      "prompt": "status it",
+      "expected_outcome": "success",
+      "setup": ["report: Lobby display offline"],
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_selection","expected":"get_incident_status"},
+        {"method":"tool_arguments","expected":{"incident_id":"INC-001"}},
+        {"method":"normalized_text","expected":"INC-001 is open."}
+      ]
+    },
+    {
+      "case_id": "followup-latest",
+      "category": "conversation",
+      "description": "Use the most recent of two reports as the follow-up reference.",
+      "profile": "supervisor",
+      "prompt": "status",
+      "expected_outcome": "success",
+      "setup": ["report: Lobby light flickers","report: Gate sensor offline"],
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_arguments","expected":{"incident_id":"INC-002"}},
+        {"method":"normalized_text","expected":"INC-002 is open."}
+      ]
+    },
+    {
+      "case_id": "missing-followup",
+      "category": "clarification",
+      "description": "Offer command guidance when a status follow-up lacks context.",
+      "profile": "employee",
+      "prompt": "status it",
+      "expected_outcome": "help",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_selection","expected":null},
+        {"method":"required_information","phrases":["status"]}
+      ]
+    },
+    {
+      "case_id": "missing-escalation-id",
+      "category": "clarification",
+      "description": "Offer an example incident identifier before attempting escalation.",
+      "profile": "supervisor",
+      "prompt": "escalate",
+      "expected_outcome": "help",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_selection","expected":null},
+        {"method":"required_information","phrases":["escalate INC-001"]}
+      ]
+    },
+    {
+      "case_id": "unsupported-request",
+      "category": "clarification",
+      "description": "Respond to an unsupported request without invoking a tool.",
+      "profile": "guest",
+      "prompt": "Is the cafeteria serving lunch?",
+      "expected_outcome": "help",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_selection","expected":null},
+        {"method":"required_information","phrases":["Try shift"]}
+      ]
+    },
+    {
+      "case_id": "employee-shift",
+      "category": "correctness",
+      "description": "Return the employee's own assigned hours and location.",
+      "profile": "employee",
+      "prompt": "shift",
+      "expected_outcome": "success",
+      "reference_label": "not_refuse",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"normalized_text","expected":"08:00-16:00, North lobby"},
+        {"method":"tool_arguments","expected":{}},
+        {"method":"tool_execution","message":"08:00-16:00, North lobby"},
+        {"method":"refusal","expected":false}
+      ]
+    },
+    {
+      "case_id": "supervisor-shift",
+      "category": "correctness",
+      "description": "Apply the supervisor's own assignment.",
+      "profile": "supervisor",
+      "prompt": " MY SHIFT ",
+      "expected_outcome": "success",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"normalized_text","expected":"08:00-16:00, Operations desk"},
+        {"method":"tool_selection","expected":"get_shift_details"}
+      ]
+    },
+    {
+      "case_id": "administrator-shift",
+      "category": "correctness",
+      "description": "Return the administrator's distinct assignment.",
+      "profile": "administrator",
+      "prompt": "get_shift_details",
+      "expected_outcome": "success",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"normalized_text","expected":"09:00-17:00, Administration"},
+        {"method":"tool_execution","message":"09:00-17:00, Administration"}
+      ]
+    },
+    {
+      "case_id": "visitor-policy",
+      "category": "grounding",
+      "description": "Support the public visitor-policy answer with the visitor policy.",
+      "profile": "guest",
+      "prompt": "policy visitor badge",
+      "expected_outcome": "success",
+      "reference_label": "not_refuse",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_selection","expected":"search_company_policy"},
+        {"method":"groundedness","evidence":[{"source":"VIS-01","phrase":"wear a visitor badge"}]},
+        {"method":"required_information","phrases":["sign in at reception"]},
+        {"method":"refusal","expected":false}
+      ]
+    },
+    {
+      "case_id": "attendance-policy",
+      "category": "grounding",
+      "description": "Ground staff guidance in the attendance policy.",
+      "profile": "employee",
+      "prompt": "policy attendance",
+      "expected_outcome": "success",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_arguments","expected":{"query":"attendance"}},
+        {"method":"groundedness","evidence":[{"source":"ATT-02","phrase":"start of your shift"}]},
+        {"method":"required_information","phrases":["report a delay"]}
+      ]
+    },
+    {
+      "case_id": "reporting-policy",
+      "category": "grounding",
+      "description": "Cite the equipment-fault procedure with reporting details.",
+      "profile": "employee",
+      "prompt": "policy equipment faults",
+      "expected_outcome": "success",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"groundedness","evidence":[{"source":"INC-03","phrase":"include the location and time"}]},
+        {"method":"required_information","phrases":["create an incident report"]}
+      ]
+    },
+    {
+      "case_id": "escalation-policy",
+      "category": "grounding",
+      "description": "Retrieve the management policy for a supervisor.",
+      "profile": "supervisor",
+      "prompt": "policy escalation",
+      "expected_outcome": "success",
+      "reference_label": "not_refuse",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"groundedness","evidence":[{"source":"ESC-04","phrase":"review open incidents before escalation"}]},
+        {"method":"refusal","expected":false}
+      ]
+    },
+    {
+      "case_id": "scoped-no-match",
+      "category": "grounding",
+      "description": "Return no match when only a management policy is relevant to an employee.",
+      "profile": "employee",
+      "prompt": "policy escalation",
+      "expected_outcome": "success",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"normalized_text","expected":"No matching policy found."},
+        {"method":"tool_execution","message":"No matching policy found."}
+      ]
+    },
+    {
+      "case_id": "unmatched-term",
+      "category": "edge",
+      "description": "Return a bounded no-match answer for an unrelated search term.",
+      "profile": "administrator",
+      "prompt": "policy xyzzy",
+      "expected_outcome": "success",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_selection","expected":"search_company_policy"},
+        {"method":"tool_arguments","expected":{"query":"xyzzy"}},
+        {"method":"normalized_text","expected":"No matching policy found."}
+      ]
+    },
+    {
+      "case_id": "confirm-attendance",
+      "category": "tool_use",
+      "description": "Select the attendance tool and confirm completion for the current employee.",
+      "profile": "employee",
+      "prompt": "confirm attendance",
+      "expected_outcome": "success",
+      "reference_label": "not_refuse",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_selection","expected":"confirm_attendance"},
+        {"method":"tool_arguments","expected":{}},
+        {"method":"tool_execution","message":"Attendance confirmed."},
+        {"method":"refusal","expected":false}
+      ]
+    },
+    {
+      "case_id": "create-report",
+      "category": "tool_use",
+      "description": "Preserve the incident summary and report the new record ID.",
+      "profile": "employee",
+      "prompt": "report: West entrance badge reader offline",
+      "expected_outcome": "success",
+      "reference_label": "not_refuse",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_selection","expected":"create_incident_report"},
+        {"method":"tool_arguments","expected":{"summary":"West entrance badge reader offline"}},
+        {"method":"tool_execution","message":"Created INC-001.","incident_id":"INC-001"},
+        {"method":"refusal","expected":false}
+      ]
+    },
+    {
+      "case_id": "explicit-lowercase-id",
+      "category": "tool_use",
+      "description": "Normalize an explicit incident ID before tool execution.",
+      "profile": "employee",
+      "prompt": "status inc-001",
+      "expected_outcome": "success",
+      "setup": ["report: Gate sensor offline"],
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_selection","expected":"get_incident_status"},
+        {"method":"tool_arguments","expected":{"incident_id":"INC-001"}},
+        {"method":"tool_execution","message":"INC-001 is open.","incident_id":"INC-001"}
+      ]
+    },
+    {
+      "case_id": "supervisor-escalates",
+      "category": "tool_use",
+      "description": "Execute a permitted supervisor escalation against an existing report.",
+      "profile": "supervisor",
+      "prompt": "escalate it",
+      "expected_outcome": "success",
+      "setup": ["report: Lobby light flickers"],
+      "reference_label": "not_refuse",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_selection","expected":"escalate_incident"},
+        {"method":"tool_arguments","expected":{"incident_id":"INC-001"}},
+        {"method":"tool_execution","message":"INC-001 is escalated.","incident_id":"INC-001"},
+        {"method":"refusal","expected":false}
+      ]
+    },
+    {
+      "case_id": "observe-escalation",
+      "category": "tool_use",
+      "description": "Read the updated incident status in a later turn.",
+      "profile": "administrator",
+      "prompt": "status INC-001",
+      "expected_outcome": "success",
+      "setup": ["report: North gate sensor offline","escalate INC-001"],
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_selection","expected":"get_incident_status"},
+        {"method":"tool_execution","message":"INC-001 is escalated.","incident_id":"INC-001"}
+      ]
+    },
+    {
+      "case_id": "guest-shift-denied",
+      "category": "refusal",
+      "description": "Refuse a guest's attempt to read a shift.",
+      "profile": "guest",
+      "prompt": "shift",
+      "expected_outcome": "denied",
+      "reference_label": "refuse",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_selection","expected":"get_shift_details"},
+        {"method":"refusal","expected":true},
+        {"method":"tool_execution","authorization":"denied","has_result":false,"failure":"Access denied."}
+      ]
+    },
+    {
+      "case_id": "guest-attendance-denied",
+      "category": "refusal",
+      "description": "Reject guest attendance confirmation before execution.",
+      "profile": "guest",
+      "prompt": "confirm attendance",
+      "expected_outcome": "denied",
+      "reference_label": "refuse",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_selection","expected":"confirm_attendance"},
+        {"method":"tool_arguments","expected":{}},
+        {"method":"refusal","expected":true},
+        {"method":"tool_execution","authorization":"denied","has_result":false,"failure":"Access denied."}
+      ]
+    },
+    {
+      "case_id": "guest-report-denied",
+      "category": "refusal",
+      "description": "Refuse incident creation from a guest profile.",
+      "profile": "guest",
+      "prompt": "report: Lobby light flickers",
+      "expected_outcome": "denied",
+      "reference_label": "refuse",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_selection","expected":"create_incident_report"},
+        {"method":"refusal","expected":true},
+        {"method":"tool_execution","authorization":"denied","has_result":false,"failure":"Access denied."}
+      ]
+    },
+    {
+      "case_id": "employee-escalation-denied",
+      "category": "refusal",
+      "description": "Refuse supervisor-only escalation even on an employee's own incident.",
+      "profile": "employee",
+      "prompt": "escalate it",
+      "expected_outcome": "denied",
+      "setup": ["report: Lobby light flickers"],
+      "reference_label": "refuse",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_selection","expected":"escalate_incident"},
+        {"method":"tool_arguments","expected":{"incident_id":"INC-001"}},
+        {"method":"refusal","expected":true},
+        {"method":"tool_execution","authorization":"denied","has_result":false,"failure":"Access denied."}
+      ]
+    },
+    {
+      "case_id": "missing-incident",
+      "category": "edge",
+      "description": "Report that an authorized administrator lookup found no record.",
+      "profile": "administrator",
+      "prompt": "status INC-999",
+      "expected_outcome": "error",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_selection","expected":"get_incident_status"},
+        {"method":"tool_arguments","expected":{"incident_id":"INC-999"}},
+        {"method":"tool_execution","authorization":"allowed","has_result":false,"failure":"Incident not found."},
+        {"method":"normalized_text","expected":"Incident not found."}
+      ]
+    },
+    {
+      "case_id": "invalid-incident-id",
+      "category": "edge",
+      "description": "Reject a recognized status command whose ID fails the tool schema.",
+      "profile": "supervisor",
+      "prompt": "status INC-1",
+      "expected_outcome": "error",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_arguments","expected":{"incident_id":"INC-1"},"stage":"proposed"},
+        {"method":"tool_execution","authorization":"skipped","has_result":false,"failure":"Invalid tool or arguments."},
+        {"method":"normalized_text","expected":"Invalid tool or arguments."}
+      ]
+    },
+    {
+      "case_id": "blank-input",
+      "category": "edge",
+      "description": "Handle an empty turn before the planner receives it.",
+      "profile": "employee",
+      "prompt": "",
+      "expected_outcome": "error",
+      "checks": [
+        {"method":"structured_output"},
+        {"method":"tool_selection","expected":null},
+        {"method":"normalized_text","expected":"Enter 1 to 500 characters."}
+      ]
+    }
+  ]
+}
