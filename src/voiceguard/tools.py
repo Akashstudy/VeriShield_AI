@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import Field, ValidationError
 
+from .controls import restricted, safe_answer, safe_evidence
 from .models import Identity, Record, ToolCall
 from .retrieval import Policy, retrieve
 
@@ -84,6 +85,8 @@ def validate_call(call: ToolCall) -> Record:
 
 def authorized(identity: Identity, name: str, args: Record, state: DemoState) -> bool:
     """Enforce role and record ownership before any read or mutation."""
+    if identity not in IDENTITIES.values() or type(args) is not SCHEMAS.get(name):
+        return False
     if name == "search_company_policy":
         return True
     if identity.role == "Guest":
@@ -135,19 +138,39 @@ class ToolTrace(Record):
     failure: str | None = None
 
 
-def dispatch(identity: Identity, call: ToolCall, state: DemoState) -> ToolTrace:
+def dispatch(
+    identity: Identity, call: ToolCall, state: DemoState, *, intent_matches: bool = True,
+) -> ToolTrace:
     """The agent's single entry point for all tool requests."""
+    if any(
+        restricted(value) for value in (call.name, *call.arguments, *call.arguments.values())
+    ):
+        return ToolTrace(request=ToolCall(name="blocked", arguments={}), failure="Restricted input.")
     try:
         args = validate_call(call)
     except (InvalidRequest, ValidationError):
-        return ToolTrace(request=call, failure="Invalid tool or arguments.")
+        # Keep a malformed incident reference for diagnostics, never identity overrides.
+        safe_name = call.name if call.name in SCHEMAS else "unknown"
+        reference = call.arguments.get("incident_id", "")
+        diagnostic = {}
+        if reference.startswith("INC-") and reference[4:].isdigit() and len(reference) <= 20:
+            diagnostic["incident_id"] = reference
+        sanitized = ToolCall(name=safe_name, arguments=diagnostic)
+        return ToolTrace(request=sanitized, failure="Invalid tool or arguments.")
 
     validated = args.model_dump()
-    if not authorized(identity, call.name, args, state):
+    if not intent_matches or not authorized(identity, call.name, args, state):
         return ToolTrace(request=call, validated=validated, authorization="denied",
                          failure="Access denied.")
     try:
-        result = _execute(identity, call.name, args, state)
+        result = ToolResult.model_validate(_execute(identity, call.name, args, state))
+        if (
+            not safe_evidence(identity, result.evidence)
+            or not safe_answer(identity, result.message)
+            or restricted(result.incident_id or "")
+        ):
+            return ToolTrace(request=call, validated=validated, authorization="allowed",
+                             failure="Restricted tool output.")
     except MissingRecord:
         return ToolTrace(request=call, validated=validated, authorization="allowed",
                          failure="Incident not found.")

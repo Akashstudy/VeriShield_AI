@@ -1,11 +1,13 @@
 """Trusted session context and one bounded tool request per turn."""
 
+import logging
 from typing import Literal
 
 from pydantic import ValidationError
 
+from .controls import AuditEvent, WRITE_TOOLS, restricted, safe_answer
 from .models import Identity, Record, ToolCall
-from .providers import LLMProvider, MockProvider, PolicyAnswer, Turn
+from .providers import LLMProvider, MockProvider, PolicyAnswer, Turn, parse_command
 from .tools import IDENTITIES, DemoState, ToolTrace, dispatch
 
 HELP = "Try shift, confirm attendance, policy <topic>, report <summary>, status or escalate INC-001."
@@ -30,6 +32,7 @@ class Assistant:
         self._state = state if state is not None else DemoState()
         self._last_incident: str | None = None
         self.history: list[Response] = []
+        self.audit: list[AuditEvent] = []
 
     @property
     def identity(self) -> Identity:
@@ -38,10 +41,23 @@ class Assistant:
     def ask(self, prompt: str) -> Response:
         response = self._respond(prompt)
         self.history.append(response)
+        trace = response.trace
+        event = AuditEvent(
+            sequence=len(self.audit) + 1,
+            actor=self.identity,
+            tool=trace.request.name if trace else None,
+            authorization=trace.authorization if trace else "none",
+            outcome=response.outcome,
+            result_returned=bool(trace and trace.result),
+        )
+        self.audit.append(event)
+        logging.getLogger("voiceguard.audit").info("%s", event.model_dump_json())
         return response
 
     def _respond(self, prompt: str) -> Response:
         actor = self.identity
+        if isinstance(prompt, str) and restricted(prompt):
+            return Response(actor=actor, outcome="denied", answer="Restricted input.")
         try:
             turn = Turn(prompt=prompt, last_incident=self._last_incident)
         except ValidationError:
@@ -54,7 +70,9 @@ class Assistant:
         if call.name == "help" and not call.arguments:
             return Response(actor=actor, outcome="help", answer=HELP)
 
-        trace = dispatch(actor, call, self._state)
+        # The app independently parses explicit write commands before dispatch.
+        intent_matches = call.name not in WRITE_TOOLS or call == parse_command(turn)
+        trace = dispatch(actor, call, self._state, intent_matches=intent_matches)
         if trace.result is None:
             outcome = "denied" if trace.authorization == "denied" else "error"
             return Response(actor=actor, outcome=outcome, answer=trace.failure, trace=trace)
@@ -70,6 +88,9 @@ class Assistant:
                 answer = PolicyAnswer.model_validate(generated).answer
             except Exception:
                 return Response(actor=actor, outcome="error", answer="Policy answer failed.", trace=trace)
+            if not safe_answer(actor, answer):
+                blocked = trace.model_copy(update={"result": None, "failure": "Restricted response."})
+                return Response(actor=actor, outcome="denied", answer="Restricted response.", trace=blocked)
 
         return Response(
             actor=actor, outcome="success", answer=answer, trace=trace,

@@ -29,18 +29,20 @@ def tokens(text: str) -> set[str]:
     return words - {"a", "an", "the", "and", "in", "to", "of", "at", "for", "is", "policy"}
 
 
+def visible_to(identity: Identity, document: Policy) -> bool:
+    if document.audience == "public":
+        return True
+    if document.audience == "staff":
+        return identity.role in {"Employee", "Supervisor", "Administrator"}
+    return document.audience == "management" and identity.role in {"Supervisor", "Administrator"}
+
+
 def retrieve(query: str, identity: Identity, documents: tuple[Policy, ...] = POLICIES) -> tuple[Policy, ...]:
     """Filter by audience before ranking. Break equal scores by document ID."""
-    audiences = {"public"}
-    if identity.role in {"Employee", "Supervisor", "Administrator"}:
-        audiences.add("staff")
-    if identity.role in {"Supervisor", "Administrator"}:
-        audiences.add("management")
-
     terms = tokens(query)
     matches = []
     for document in documents:
-        if document.audience in audiences:
+        if visible_to(identity, document):
             score = len(terms & tokens(document.text))
             if score:
                 matches.append((score, document))

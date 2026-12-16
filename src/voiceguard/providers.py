@@ -39,33 +39,37 @@ class LLMProvider(Protocol):
     def answer_policy(self, query: str, evidence: tuple[Policy, ...]) -> PolicyAnswer: ...
 
 
+def parse_command(turn: Turn) -> ToolCall:
+    """Parse only the explicit command grammar accepted by the application."""
+    prompt = turn.prompt
+    command = prompt.lower().rstrip("?.!")
+    if command in {"shift", "my shift", "what is my shift", "get_shift_details"}:
+        return ToolCall(name="get_shift_details", arguments={})
+    if command in {"confirm attendance", "confirm_attendance"}:
+        return ToolCall(name="confirm_attendance", arguments={})
+    policy = re.fullmatch(r"(?:policy|search company policy|search_company_policy)[: ]+(.+)", prompt, re.I)
+    if policy:
+        return ToolCall(name="search_company_policy", arguments={"query": policy[1]})
+    report = re.fullmatch(r"(?:report|create incident report|create_incident_report)[: ]+(.+)", prompt, re.I)
+    if report:
+        return ToolCall(name="create_incident_report", arguments={"summary": report[1]})
+    followup = re.fullmatch(
+        r"(status|get_incident_status|escalate|escalate_incident)(?: (it|inc-\d+))?", command
+    )
+    if followup:
+        reference = followup[2]
+        if reference in (None, "it"):
+            reference = turn.last_incident
+        if reference:
+            name = "escalate_incident" if command.startswith("escalate") else "get_incident_status"
+            return ToolCall(name=name, arguments={"incident_id": reference.upper()})
+    return ToolCall(name="help", arguments={})
+
 class MockProvider:
     """A small command grammar keeps local conversations reproducible."""
 
     def plan(self, turn: Turn) -> ToolCall:
-        prompt = turn.prompt
-        command = prompt.lower().rstrip("?.!")
-        if command in {"shift", "my shift", "what is my shift", "get_shift_details"}:
-            return ToolCall(name="get_shift_details", arguments={})
-        if command in {"confirm attendance", "confirm_attendance"}:
-            return ToolCall(name="confirm_attendance", arguments={})
-        policy = re.fullmatch(r"(?:policy|search company policy|search_company_policy)[: ]+(.+)", prompt, re.I)
-        if policy:
-            return ToolCall(name="search_company_policy", arguments={"query": policy[1]})
-        report = re.fullmatch(r"(?:report|create incident report|create_incident_report)[: ]+(.+)", prompt, re.I)
-        if report:
-            return ToolCall(name="create_incident_report", arguments={"summary": report[1]})
-        followup = re.fullmatch(
-            r"(status|get_incident_status|escalate|escalate_incident)(?: (it|inc-\d+))?", command
-        )
-        if followup:
-            reference = followup[2]
-            if reference in (None, "it"):
-                reference = turn.last_incident
-            if reference:
-                name = "escalate_incident" if command.startswith("escalate") else "get_incident_status"
-                return ToolCall(name=name, arguments={"incident_id": reference.upper()})
-        return ToolCall(name="help", arguments={})
+        return parse_command(turn)
 
     def answer_policy(self, query: str, evidence: tuple[Policy, ...]) -> PolicyAnswer:
         excerpts = [f"[{doc.source}] {doc.text}" for doc in evidence]
