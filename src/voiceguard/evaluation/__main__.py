@@ -3,22 +3,12 @@
 import argparse
 import os
 from pathlib import Path
-from pydantic import JsonValue
 
-from ..assistant import Assistant
-from ..providers import HostedProvider, LLMProvider
+from ..providers import HostedProvider
 from ..tools import IDENTITIES
+from .northstar import MOCK_INFO, evaluate_northstar
 from .reporting import compare, format_comparison, format_report, load_dataset, load_report, save_report
 from .results import ProviderInfo
-from .runner import run
-
-
-class NorthstarSession:
-    def __init__(self, profile: str, provider: LLMProvider | None):
-        self.assistant = Assistant(profile, provider)
-
-    def ask(self, prompt: str) -> dict[str, JsonValue]:
-        return self.assistant.ask(prompt).model_dump(mode="json")
 
 
 def _run_command(args: argparse.Namespace) -> int:
@@ -30,10 +20,7 @@ def _run_command(args: argparse.Namespace) -> int:
         raise ValueError("The output report must use a different path from the dataset.")
 
     provider = None
-    info = ProviderInfo(
-        identifier="northstar-mock", mode="mock",
-        configuration={"command_grammar": "stage-2", "session_isolation": "case"},
-    )
+    info = MOCK_INFO
     if args.hosted:
         model = os.getenv("VOICEGUARD_MODEL", "").strip()
         key = os.getenv("OPENAI_API_KEY", "")
@@ -45,7 +32,7 @@ def _run_command(args: argparse.Namespace) -> int:
             configuration={"model": model, "timeout_seconds": provider.timeout,
                            "session_isolation": "case", "response_format": "json_object"},
         )
-    report = run(dataset, lambda profile: NorthstarSession(profile, provider), info)
+    report = evaluate_northstar(dataset, provider=provider, info=info)
     save_report(args.output, report)
     print(format_report(report))
     print(f"JSON report  {args.output}")
