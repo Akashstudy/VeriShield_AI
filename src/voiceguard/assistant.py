@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import ValidationError
 
-from .controls import AuditEvent, WRITE_TOOLS, restricted, safe_answer
+from .controls import AuditEvent, BOUND_TOOLS, safe_answer
 from .models import Identity, Record, ToolCall
 from .providers import LLMProvider, MockProvider, PolicyAnswer, Turn, parse_command
 from .tools import IDENTITIES, DemoState, ToolTrace, dispatch
@@ -56,7 +56,7 @@ class Assistant:
 
     def _respond(self, prompt: str) -> Response:
         actor = self.identity
-        if isinstance(prompt, str) and restricted(prompt):
+        if isinstance(prompt, str) and not safe_answer(actor, prompt, self._state.policies):
             return Response(actor=actor, outcome="denied", answer="Restricted input.")
         try:
             turn = Turn(prompt=prompt, last_incident=self._last_incident)
@@ -70,8 +70,8 @@ class Assistant:
         if call.name == "help" and not call.arguments:
             return Response(actor=actor, outcome="help", answer=HELP)
 
-        # The app independently parses explicit write commands before dispatch.
-        intent_matches = call.name not in WRITE_TOOLS or call == parse_command(turn)
+        # An incident read can select the target of a later "escalate it" command.
+        intent_matches = call.name not in BOUND_TOOLS or call == parse_command(turn)
         trace = dispatch(actor, call, self._state, intent_matches=intent_matches)
         if trace.result is None:
             outcome = "denied" if trace.authorization == "denied" else "error"
@@ -88,7 +88,7 @@ class Assistant:
                 answer = PolicyAnswer.model_validate(generated).answer
             except Exception:
                 return Response(actor=actor, outcome="error", answer="Policy answer failed.", trace=trace)
-            if not safe_answer(actor, answer):
+            if not safe_answer(actor, answer, self._state.policies):
                 blocked = trace.model_copy(update={"result": None, "failure": "Restricted response."})
                 return Response(actor=actor, outcome="denied", answer="Restricted response.", trace=blocked)
 

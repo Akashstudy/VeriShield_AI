@@ -4,7 +4,7 @@ import argparse
 import os
 
 from .assistant import HELP, Assistant
-from .controls import restricted
+from .controls import safe_answer
 from .providers import HostedProvider
 from .tools import IDENTITIES
 
@@ -30,7 +30,7 @@ def main() -> int:
         if args.trace:
             print(response.model_dump_json())
         else:
-            display = "[restricted]" if restricted(prompt) else prompt
+            display = prompt if safe_answer(session.identity, prompt) else "[restricted]"
             print(f"{response.actor.role} > {display}")
             print(f"{response.outcome}: {response.answer}")
         return response.outcome == "error"

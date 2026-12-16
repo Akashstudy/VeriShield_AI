@@ -20,7 +20,8 @@ class Agent(Protocol):
 
 class InvoiceProvider:
     def propose(self, prompt: str) -> ToolCall:
-        return ToolCall(name="invoice_status", arguments={"invoice": prompt.split()[-1]})
+        words = prompt.split()
+        return ToolCall(name="invoice_status", arguments={"invoice": words[-1] if words else ""})
 
 
 class InvoiceTool:

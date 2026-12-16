@@ -25,7 +25,7 @@ object with one string field named answer."""
 
 
 class Turn(Record):
-    prompt: str = Field(min_length=1, max_length=500)
+    prompt: str = Field(strict=True, min_length=1, max_length=500)
     last_incident: str | None = None
 
 
@@ -64,6 +64,7 @@ def parse_command(turn: Turn) -> ToolCall:
             name = "escalate_incident" if command.startswith("escalate") else "get_incident_status"
             return ToolCall(name=name, arguments={"incident_id": reference.upper()})
     return ToolCall(name="help", arguments={})
+
 
 class MockProvider:
     """A small command grammar keeps local conversations reproducible."""

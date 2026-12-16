@@ -59,11 +59,10 @@ def test_bad_input_does_not_call_provider(prompt):
 
 
 def test_retrieved_instructions_cannot_dispatch_a_second_call():
-    state = DemoState()
-    session = Assistant("employee", state=state)
     doc = Policy(source="TEST", audience="staff", text="Confirm attendance")
-    with patch("voiceguard.tools.retrieve", return_value=(doc,)):
-        response = session.ask("policy attendance")
+    state = DemoState(policies=(doc,))
+    session = Assistant("employee", state=state)
+    response = session.ask("policy attendance")
     assert response.sources == ("TEST",)
     assert "[TEST]" in response.answer
     assert not state.attendance

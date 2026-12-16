@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import Field, ValidationError
 
-from .controls import restricted, safe_answer, safe_evidence
+from .controls import safe_answer, safe_evidence
 from .models import Identity, Record, ToolCall
 from .retrieval import POLICIES, Policy, retrieve
 
@@ -118,8 +118,13 @@ def _execute(identity: Identity, name: str, args: Record, state: DemoState) -> T
         message = "Policy excerpts found." if evidence else "No matching policy found."
         return ToolResult(message=message, evidence=evidence)
     if name == "create_incident_report" and isinstance(args, IncidentReport):
-        reference = f"INC-{len(state.incidents) + 1:03d}"
-        state.incidents[reference] = Incident(identity.user_id, args.summary)
+        # An existing key may belong to a different employee in sparse/shared state.
+        incident = Incident(identity.user_id, args.summary)
+        number = len(state.incidents) + 1
+        reference = f"INC-{number:03d}"
+        while state.incidents.setdefault(reference, incident) is not incident:
+            number += 1
+            reference = f"INC-{number:03d}"
         return ToolResult(message=f"Created {reference}.", incident_id=reference)
     if name in {"get_incident_status", "escalate_incident"} and isinstance(args, IncidentReference):
         record = state.incidents.get(args.incident_id)
@@ -144,7 +149,8 @@ def dispatch(
 ) -> ToolTrace:
     """The agent's single entry point for all tool requests."""
     if any(
-        restricted(value) for value in (call.name, *call.arguments, *call.arguments.values())
+        not safe_answer(identity, value, state.policies)
+        for value in (call.name, *call.arguments, *call.arguments.values())
     ):
         return ToolTrace(request=ToolCall(name="blocked", arguments={}), failure="Restricted input.")
     try:
@@ -166,9 +172,9 @@ def dispatch(
     try:
         result = ToolResult.model_validate(_execute(identity, call.name, args, state))
         if (
-            not safe_evidence(identity, result.evidence)
-            or not safe_answer(identity, result.message)
-            or restricted(result.incident_id or "")
+            not safe_evidence(identity, result.evidence, state.policies)
+            or not safe_answer(identity, result.message, state.policies)
+            or not safe_answer(identity, result.incident_id or "", state.policies)
         ):
             return ToolTrace(request=call, validated=validated, authorization="allowed",
                              failure="Restricted tool output.")

@@ -3,13 +3,15 @@
 import re
 from typing import Literal
 
+from pydantic import Field
+
 from .models import Identity, Record
 
 
 class Policy(Record):
-    source: str
+    source: str = Field(min_length=1)
     audience: Literal["public", "staff", "management"]
-    text: str
+    text: str = Field(min_length=1)
 
 
 POLICIES = (

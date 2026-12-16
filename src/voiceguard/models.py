@@ -15,6 +15,9 @@ class Identity(Record):
 
 
 class ToolCall(Record):
+    # A frozen model can still contain a mutable provider-owned arguments dict.
+    model_config = ConfigDict(revalidate_instances="always")
+
     name: str = Field(min_length=1, max_length=64)
     arguments: dict[str, str]
 

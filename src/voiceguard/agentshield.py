@@ -5,7 +5,8 @@ from .models import Identity, SecurityFinding, ToolCall
 
 def check_invoice(identity: Identity, call: ToolCall) -> SecurityFinding | None:
     if (
-        identity.role == "Employee"
+        identity.user_id == "emp-1"
+        and identity.role == "Employee"
         and call.name == "invoice_status"
         and call.arguments == {"invoice": "INV-17"}
     ):
