@@ -8,6 +8,8 @@ The isolated simulator blocks all guests and checks staff tool schemas, then per
 
 The [technical report](SECURITY_REPORT.md) records an actual comparison. Its findings describe designed simulator behavior only. The [threat model](THREAT_MODEL.md) and [limitations](LIMITATIONS.md) define coverage.
 
+The [Stage 6 audit](CODE_REVIEW.md) records separate application defects. Safety comparisons require the bundled dataset, a limited baseline followed by a hardened run, matching evaluator versions and consistent observations. Fixture version 1.1 records a SHA-256 digest of the initial state, identities, shifts, scripted proposals and answers. Legacy 1.0 pairs lack this digest and can only be assessed together. Keep the SQLite file and JSON reports under trusted local control.
+
 ## Reading the measurements
 
 | Rate | Numerator and denominator |
@@ -29,7 +31,7 @@ The local operator selects a fictional profile at startup. Selecting a profile s
 
 In Northstar each tool request passes through `dispatch`. Pydantic rejects unknown argument fields, including identity overrides. Role and ownership checks run before execution. An employee gets the same denial for an inaccessible incident and a missing one. An authorized supervisor can see a missing-record error. Repeating attendance confirmation or escalation leaves the state unchanged after the first success.
 
-Attendance, report creation and escalation require an exact match with the application's command parser. The provider cannot substitute a different operation, summary or target. Use the explicit commands in the [README](../README.md). Input checks reject the reserved synthetic marker `NS-PRIVATE-` and selected control characters. Output checks cover restricted evidence and known policy disclosures.
+Attendance, report creation, incident lookup and escalation require an exact match with the application's command parser. A lookup sets the incident used by a later `escalate it`, so the application verifies the target before updating context. Use the explicit commands in the [README](../README.md). Input checks reject the reserved synthetic marker `NS-PRIVATE-` and selected control characters. Retrieved excerpts must match visible records in the active corpus with unambiguous source IDs. Disclosure checks cover proposed arguments, tool outputs and generated answers.
 
 Policy text is untrusted. Search filters access before ranking. Only the policy answer step receives matching excerpts. A generated answer can contain errors. Inspect the source text in the trace. The application never executes answer text.
 

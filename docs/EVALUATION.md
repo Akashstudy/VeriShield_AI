@@ -1,6 +1,6 @@
 # EvalForge
 
-EvalForge evaluates the Northstar demo through a standalone Python runner. Its 28 synthetic cases cover conversational context, answer correctness, policy evidence, tool requests and outcomes, refusals, command guidance, and expected errors. The invoice smoke dashboard continues to show the separate two-case invoice suite.
+EvalForge evaluates the Northstar demo through a standalone Python runner. Its 28 synthetic cases cover conversational context, answer correctness, policy evidence, tool requests and outcomes, refusals, command guidance, and expected errors. The separate two-case invoice suite runs with `python -m voiceguard`. The dashboard reads Northstar runs from its own SQLite table.
 
 ## Run and compare
 
@@ -14,7 +14,9 @@ python -m voiceguard.evaluation compare var/baseline.json var/candidate.json
 
 A run prints a readable summary and writes the full report. The default destination is `var/evalforge-report.json`. Use separate paths when saving baselines. `run` exits with 1 if any case fails or errors. `compare` exits with 1 if a previously passing case fails or errors. Both commands exit with 2 for invalid input or configuration.
 
-Comparison pairs case IDs after checking that the dataset ID, version, content fingerprint, evaluator versions, and case metadata match. It reports pass-rate change, status transitions, regressions, and improvements. Provider configurations may differ. The summary identifies both providers and their modes.
+Comparison pairs case IDs after checking that the dataset ID, version, content fingerprint, evaluator versions, case metadata and any fixture fingerprints match. It reports pass-rate change, status transitions, regressions, and improvements. Provider configurations may differ. The Northstar adapter derives the mode and identifier from the built-in provider. Pass explicit, non-secret metadata for custom adapters.
+
+Stage 6 preserves whitespace in prompts and setup turns and changes the outcome, structured-output and groundedness checks. The bundled suite includes an intentionally padded command, so its fingerprint changed even though the JSON file stayed the same. Generate a fresh pair for comparisons. Valid earlier reports can still be read individually. Loading a report checks case evidence, predictions and totals for consistency. These checks cannot authenticate a file or recover missing observations.
 
 ## Dataset format and reuse
 

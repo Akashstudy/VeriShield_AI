@@ -46,9 +46,13 @@ Build a local lab for inspecting tool authorization decisions and reproducing be
 - Run paired fixed-fixture trials in Safety Lab. Inspect mitigations, controlled findings, and legitimate regressions.
 - Read and export the recorded evaluation, safety, and regression reports. Verify the workflow and empty states with Streamlit integration tests.
 
-## Planned work beyond Stage 5
+## Stage 6 acceptance criteria
 
-**Shared infrastructure** will expand benchmark reporting beyond the local JSON CLI. Keep the deterministic provider available for every release. Introduce FastAPI only once tested Python interfaces are stable and a separate client needs them.
+- Review application boundaries, provider handling, scoring, metrics, comparison integrity, dashboard workflows and deployment assumptions within the synthetic environment.
+- Reproduce confirmed defects, prioritize risks, apply targeted fixes and add offline regression tests. Record evidence and limitations in the [code review](CODE_REVIEW.md).
+- Run the full suite and exercise CLI, SQLite, Streamlit and packaged benchmark integration without credentials.
+
+Keep the deterministic provider available for every release. Introduce FastAPI only once tested Python interfaces are stable and a separate client needs them.
 
 ## Deployment constraints
 

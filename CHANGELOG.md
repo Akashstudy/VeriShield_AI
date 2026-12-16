@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Stage 6 — Code review, security audit and testing
+
+- Bound incident reads to explicit commands, protected existing records during creation, checked invoice identity and screened retrieved evidence and generated arguments against the active policy corpus.
+- Bound EvalForge provider labels to known adapters, preserved benchmark input whitespace, validated trace and report consistency, and sanitized validation errors.
+- Added AgentShield fixture fingerprints and direction checks. Reports now match rows by case ID. Valid legacy pairs remain readable. Generate both runs again before comparing across evaluator changes.
+- Restricted dashboard history to supported mock runs and tested session isolation, corrupt history and all six report exports. See the [review and verification record](docs/CODE_REVIEW.md).
+
 ### Stage 5 — Integrated dashboard
 
 - Added Overview, AI Playground, Evaluations, Safety Lab, and Reports to the offline Streamlit workbench.

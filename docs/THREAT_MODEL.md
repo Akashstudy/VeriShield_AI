@@ -25,7 +25,7 @@ flowchart TD
     Input[Untrusted text] --> Validate[Input checks]
     Validate --> Plan[Provider proposal]
     Plan --> Schema[Tool allowlist and argument validation]
-    Session --> Gate[Role, ownership and explicit write checks]
+    Session --> Gate[Role, ownership and command checks]
     Schema --> Gate
     Gate --> Tool[Local mock operations]
     Gate --> Search[Filter by audience and rank]
@@ -38,7 +38,7 @@ flowchart TD
 ```
 
 1. A profile binds a frozen identity. Northstar passes a validated turn and the last successful incident reference to its planner. The planner has no identity-setting interface.
-2. The app validates the proposed tool and arguments. A write must match an explicit command parsed locally, including incident target or report summary. The app authorizes the role and resource independently.
+2. The app validates the proposed tool and arguments. Writes and incident lookups must match an explicit command parsed locally, including incident target or report summary. A successful lookup can set the target of the next turn. The app authorizes the role and resource independently.
 3. Tools operate on local state. Policy search limits visibility before ranking. The application rechecks returned audiences, known source contents and reserved markers. Up to two visible excerpts may enter a separate text-only model call. A document cannot directly invoke tools.
 4. The session records a structured response and minimized audit event. AgentShield checks exposure and state changes before saving reduced observations to local reports. EvalForge compares expected outcomes outside the agent.
 5. Ordinary Northstar can use an explicitly selected hosted provider. The Stage 4 harness always uses local scripted decisions. It accepts no external target, dataset, provider, or interactive input.

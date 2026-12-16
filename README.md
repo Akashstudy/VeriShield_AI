@@ -12,6 +12,8 @@ Run `python -m voiceguard.safety` after installation to compare the isolated bas
 
 The demos and benchmarks use synthetic data and run offline by default. The safety comparison uses only the bundled local fixtures. [Roadmap](docs/ROADMAP.md)
 
+The [Stage 6 code review](docs/CODE_REVIEW.md) covers confirmed defects, regression tests and deployment blockers. Keep the workbench on loopback with fictional data. The profile selector simulates identity and offers no sign-in protection.
+
 ## Windows quick start
 
 Use Python 3.11 or newer. The distribution name `voiceguard-ai` and the Python module `voiceguard` are retained for compatibility. From the repository root in PowerShell, run
@@ -77,6 +79,6 @@ The MVP uses a single local Streamlit process with synthetic records. Playground
 
 ## Development credit
 
-Akashstudy set the project requirements and directed development. OpenAI Codex implemented the code through Stage 5, ran verification, and drafted the documentation under Akashstudy's direction.
+Akashstudy set the project requirements and directed development. OpenAI Codex implemented the code through Stage 5, performed the Stage 6 review and fixes, ran verification, and drafted the documentation under Akashstudy's direction.
 
 [Project specification](docs/PROJECT_SPEC.md) · [Architecture](docs/ARCHITECTURE.md) · [Demo security](docs/SECURITY.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
