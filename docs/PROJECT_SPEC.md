@@ -11,7 +11,16 @@ Build a local lab where an AI Safety Engineer can inspect a tool authorization d
 - Use one synthetic invoice and two fixed cases to exercise an allowed lookup and a denied lookup. The denied request must never invoke the tool.
 - Check both the decision and the answer against independent expectations. Repeated executions must produce identical case results.
 - Save a complete report to SQLite and show the latest saved report in Streamlit. A refresh must never append a run.
-- Verify from pytest, the command line and the dashboard. Publish only this foundation and stop for review.
+- Verify from pytest, the command line and the dashboard.
+
+## Stage 2 acceptance criteria
+
+- Run the fictional Northstar operations assistant as Guest, Employee, Supervisor or Administrator. Bind the identity once in application code. Derive ownership exclusively from that profile.
+- Plan one tool request per turn using a deterministic provider or an explicitly selected hosted adapter. Keep hosted tests offline and sanitize failures.
+- Support personal shift lookup, attendance confirmation, scoped policy search, incident creation, status and escalation. Validate all arguments with Pydantic before authorization.
+- Retain the last successful incident ID for follow-ups and record each response with the available request, validated arguments, authorization, result or failure.
+- Retrieve up to two authorized policy excerpts using local term overlap. Use a separate text-only answer step. Preserve source IDs and handle missing evidence.
+- Exercise interactive and scripted commands, local state isolation, denied requests, invalid arguments, provider failures and controlled policy inputs. Stop at this stage for review.
 
 ## Platform requirements across later releases
 

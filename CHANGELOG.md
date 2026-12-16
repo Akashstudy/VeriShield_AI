@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Stage 2 — Shared agent infrastructure
+
+- Added a Northstar operations CLI with deterministic planning, incident follow-ups and structured traces.
+- Added four fixed demo profiles, six local tools, role and ownership checks, and scoped lexical retrieval over fictional policies.
+- Added an optional hosted adapter with separate planning and policy prompts. Verified the HTTP contract using simulated responses only.
+
 ### Stage 1 — Foundation
 
 - Added typed agent, provider and tool contracts with deterministic invoice fixtures.
