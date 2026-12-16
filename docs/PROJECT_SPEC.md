@@ -30,11 +30,14 @@ Build a local lab for inspecting tool authorization decisions and reproducing be
 - Calculate refusal classification metrics only on cases with explicit reference labels and scorable predictions. Report labeled cases without a prediction and handle undefined metrics.
 - Save JSON reports with schema, dataset, provider, and evaluator metadata. Compare compatible reports by case ID and flag regressions. Keep the evaluation core independent of Streamlit and AgentShield.
 
-## Planned work beyond Stage 3
+## Stage 4 acceptance criteria
 
-**AgentShield** will extend the current role checks and scoped retrieval with data exposure checks and additional safeguards for untrusted input and tool execution. Keep the baseline comparison isolated to synthetic data and side-effect-free tools. Record policy decisions and actionable findings.
+- Enforce identity, role, resource and write-intent checks in trusted application code. Validate inputs and outputs and log bounded audit events.
+- Compare identical offline trials using a deliberately limited simulator and the hardened assistant. Keep the simulator confined to fixed synthetic cases.
+- Reuse EvalForge to measure safety, protected data handling, refusal behavior and legitimate functionality. Derive findings from observed effects and report retests and regressions.
+- Document trust boundaries, threat mappings, remaining risk and the verified technical comparison.
 
-**EvalForge** will use compatible run comparisons to evaluate baseline and hardened agents on identical inputs. Track task success, unauthorized actions, false refusals and retrieval quality with explicit denominators and case evidence.
+## Planned work beyond Stage 4
 
 **Shared infrastructure** will expand benchmark reporting beyond the local JSON CLI. Keep the deterministic provider available for every release. Introduce FastAPI only once tested Python interfaces are stable and a separate client needs them.
 

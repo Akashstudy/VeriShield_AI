@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Stage 4 — AgentShield
+
+- Bound writes to explicit Northstar commands, tightened authorization and synthetic disclosure checks, and added minimized audit events.
+- Added 24 paired offline cases, evidence-based demonstration findings, mitigation comparisons, regression tests and a technical report.
+- Documented trust boundaries, OWASP and MITRE mappings, metric definitions and scope limits.
+
 - Clarified the implemented demo and benchmark scope, planned release gates, engineering instructions, and development credit.
 
 ### Stage 3 — EvalForge

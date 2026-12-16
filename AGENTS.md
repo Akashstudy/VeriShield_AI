@@ -21,6 +21,8 @@
 
 ## Security
 
+- Run `python -m voiceguard.safety` after changing Northstar policy, tools or safety checks. Keep the limited simulator confined to the fixed offline fixture suite. Regenerate the technical report from verified runs when benchmark behavior changes.
+
 - Use synthetic data in examples, fixtures, and demo tools. Derive identity from application-owned context, validate tool arguments, and enforce role and ownership checks before execution.
 - Treat user input, model output, and retrieved text as untrusted data. Apply document access checks before supplying excerpts to a provider. Keep policy answer text outside the tool execution path.
 - Keep credentials in the process environment or a secret manager. Publish only placeholder configuration. Keep credentials, confidential data, local traces and databases, virtual environments, and build artifacts out of Git.

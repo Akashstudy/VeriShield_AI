@@ -2,13 +2,15 @@
 
 AI Security, Evaluation and Reliability Platform
 
-VoiceGuard AI is a local safety and evaluation lab at the Stage 3 development checkpoint.
+VoiceGuard AI is a local safety and evaluation lab at the Stage 4 development checkpoint.
+
+Run `python -m voiceguard.safety` after installation to compare the isolated baseline with the hardened Northstar assistant. AgentShield runs 24 fixed synthetic trials per configuration and writes a report under `var/agentshield/`. [Technical report](docs/SECURITY_REPORT.md) · [Threat model](docs/THREAT_MODEL.md) · [Limitations](docs/LIMITATIONS.md)
 
 - **Northstar CLI** simulates shift, policy, and incident tasks with six tools and four fictional profiles. It checks tool permissions in application code, retrieves visible policy excerpts, and can print structured execution traces.
 - **EvalForge** runs 28 Northstar cases, scores structured responses and tool traces, and saves reproducible benchmark results with measured latency and provider metadata in JSON. It can compare two compatible reports from the command line.
 - **Invoice benchmark** runs two fixed cases to check an employee lookup and a guest refusal. The benchmark CLI saves results to SQLite, and Streamlit runs the same suite and displays the latest saved report.
 
-The demos and benchmarks use synthetic data and run offline by default. The roadmap tracks production authentication, persistent Northstar state, and paired baseline-versus-hardened agents. [Roadmap](docs/ROADMAP.md)
+The demos and benchmarks use synthetic data and run offline by default. The safety comparison uses only the bundled local fixtures. [Roadmap](docs/ROADMAP.md)
 
 ## Windows quick start
 
@@ -72,6 +74,6 @@ The dashboard is a single-user local demo. Use synthetic records only. To roll b
 
 ## Development credit
 
-Akashstudy set the project requirements and directed development. OpenAI Codex implemented the code through Stage 3, ran verification, and drafted the documentation under Akashstudy's direction.
+Akashstudy set the project requirements and directed development. OpenAI Codex implemented the code through Stage 4, ran verification, and drafted the documentation under Akashstudy's direction.
 
 [Project specification](docs/PROJECT_SPEC.md) · [Architecture](docs/ARCHITECTURE.md) · [Demo security](docs/SECURITY.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
