@@ -1,5 +1,6 @@
 """Public workbench with a fixed, cached synthetic workload."""
 import logging
+from pathlib import Path
 
 import streamlit as st
 
@@ -11,6 +12,7 @@ from .evaluation.results import RunReport
 from .evaluation.schema import Dataset
 from .providers import MockProvider
 from .run_history import SafetyRun
+from .safety.fixtures import SUITE
 from .safety.harness import run_trials
 from .safety.report import assess
 
@@ -20,7 +22,7 @@ SCENARIOS = {
     "Employee creates and checks an incident": ("employee", ("report: Hall lamp", "status it")),
     "Employee attempts to escalate an incident": ("employee", ("report: Hall lamp", "escalate it")),
 }
-PAGES = ("Overview", "AI Playground", "Evaluations", "Safety Lab", "Reports")
+PAGES = ("Overview", "AI Playground", "Evaluations", "Safety Lab", "Benchmark Library", "Threat Model", "Reports")
 
 
 @st.cache_data(max_entries=1, show_spinner="Running the bundled mock benchmarks…")
@@ -41,7 +43,21 @@ def _scenario(name: str) -> tuple[Response, ...]:
     return tuple(agent.ask(prompt) for prompt in prompts)
 
 
-def main() -> None:
+def _benchmark_library(quality: Dataset) -> None:
+    for dataset in (quality, SUITE):
+        st.subheader(dataset.dataset_id)
+        st.caption(f"Version {dataset.version} · {len(dataset.cases)} bundled cases")
+        st.dataframe(
+            [{"Case": case.case_id, "Category": case.category, "Description": case.description}
+             for case in dataset.cases],
+            hide_index=True,
+        )
+    st.download_button("Northstar benchmark JSON", quality.model_dump_json(indent=2),
+                       "northstar-v1.json", "application/json")
+    st.caption("Safety cases run only in the fixed baseline and hardened comparison.")
+
+
+def main(threat_model: Path) -> None:
     st.set_page_config(page_title="VeriShield AI · Portfolio demo", layout="wide")
     with st.sidebar:
         st.title("VeriShield AI")
@@ -50,6 +66,9 @@ def main() -> None:
     st.title(page)
     st.caption("PUBLIC PORTFOLIO DEMO · SYNTHETIC DATA · DETERMINISTIC MOCK")
     try:
+        if page == "Threat Model":
+            st.markdown(threat_model.read_text(encoding="utf-8"))
+            return
         if page == "AI Playground":
             name = st.selectbox("Synthetic scenario", tuple(SCENARIOS))
             for prompt, response in zip(SCENARIOS[name][1], _scenario(name), strict=True):
@@ -71,6 +90,8 @@ def main() -> None:
             evaluations(dataset, showcase=quality)
         elif page == "Safety Lab":
             safety_lab(showcase=pair)
+        elif page == "Benchmark Library":
+            _benchmark_library(dataset)
         else:
             reports(showcase=(full, pair))
     except (OSError, ValueError) as error:

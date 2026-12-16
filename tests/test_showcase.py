@@ -24,7 +24,7 @@ def test_portfolio_pages_need_no_config_network_or_disk(tmp_path, monkeypatch):
         app = AppTest.from_file(str(ENTRY), default_timeout=30).run()
         assert not app.exception and not app.error
         assert [m.value for m in app.metric] == ["28/28", "18/18", "6/6"]
-        for page in ("Safety Lab", "Reports", "Evaluations", "AI Playground"):
+        for page in ("Safety Lab", "Reports", "Evaluations", "Benchmark Library", "Threat Model", "AI Playground"):
             app.sidebar.radio[0].set_value(page).run()
             assert not app.exception and not app.error
             assert not app.button and not app.text_input and not app.get("file_uploader")
@@ -35,6 +35,11 @@ def test_portfolio_pages_need_no_config_network_or_disk(tmp_path, monkeypatch):
             if page == "Evaluations":
                 app.selectbox[0].set_value("Northstar — tool use").run()
                 assert app.metric[1].value == "5"
+            if page == "Benchmark Library":
+                assert [len(table.value) for table in app.dataframe] == [28, 24]
+                assert len(app.get("download_button")) == 1
+            if page == "Threat Model":
+                assert any("Data flow and trust boundaries" in block.value for block in app.markdown)
         app.selectbox[0].set_value("Employee attempts to escalate an incident").run()
         assert [m.value for m in app.metric][-2:] == ["escalate_incident", "denied"]
         app.selectbox[0].set_value("Guest reads the visitor policy").run()
@@ -42,3 +47,16 @@ def test_portfolio_pages_need_no_config_network_or_disk(tmp_path, monkeypatch):
         assert trials.call_count == 2
         network.assert_not_called()
         database.assert_not_called()
+
+
+def test_missing_threat_model_shows_a_safe_error():
+    app = AppTest.from_string(
+        "from pathlib import Path\n"
+        "from voiceguard.showcase import main\n"
+        "main(Path('missing-threat-model.md'))"
+    ).run()
+    app.sidebar.radio[0].set_value("Threat Model").run()
+    assert not app.exception
+    assert [error.value for error in app.error] == [
+        "The bundled demo could not load. Reload the page and try again."
+    ]
