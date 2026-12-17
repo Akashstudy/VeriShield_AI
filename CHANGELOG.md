@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reorganized both Streamlit entry points into Home, New Test, Results & Reports and Help & Integration. Added guided reviews, session-only check results, report-specific downloads and clearer evidence for the paired mock comparison. The development interface has not been deployed.
+
 - Renamed the Python package and CLI to `verishield`, the distribution to `verishield-ai`, and local settings to `VERISHIELD_*`. Existing local settings and SQLite history remain readable.
 
 - Added an opt-in Google AI Studio Gemini adapter for the local CLI and Playground, with the existing request budgets and offline tests.

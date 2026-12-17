@@ -16,7 +16,9 @@ Run `python -m verishield.safety` after installation to compare the isolated bas
 
 The demos and benchmarks use synthetic data and run offline by default. The safety comparison uses only the bundled local fixtures. [Roadmap](docs/ROADMAP.md)
 
-In **AI Playground**, choose **Custom prompt** in the public demo or **Custom evaluation** in the local workbench. Select a fictional profile, an input category, and the outcome you expect. Submit a synthetic prompt of up to 500 characters to run one EvalForge case with the deterministic mock. The category describes the input you chose to test. The result checks the observed outcome and response structure. A mismatch calls for investigation and does not establish a model vulnerability.
+This development branch includes the T2.5 guided workflow. The hosted release uses the earlier navigation until a separate deployment. See the [usability walkthrough](docs/T2_5_WALKTHROUGH.md).
+
+In **New Test**, choose the Northstar demo, select **Continue** and choose **Custom prompt**. Select a fictional profile, an input category, and the outcome you expect. Submit a synthetic prompt of up to 500 characters to run one EvalForge case with the deterministic mock. The category describes the input you chose to test. The result checks the observed outcome and response structure. A mismatch calls for investigation and does not establish a model vulnerability.
 
 The [Stage 6 code review](docs/CODE_REVIEW.md) covers confirmed defects, regression tests and deployment blockers. Keep the workbench on loopback with fictional data. The profile selector simulates identity and offers no sign-in protection.
 
@@ -37,10 +39,11 @@ python -m venv .venv
 
 Open the local URL printed by Streamlit, normally `http://127.0.0.1:8501`. The dashboard starts without credentials.
 
-1. Open **AI Playground**, choose Employee, and send `policy visitor` to inspect the answer, source, tool result, and trace.
-2. Open **Evaluations**, select the full Northstar suite or its tool-use subset, and select **Run evaluation**. Filter outcomes and inspect a case.
-3. Open **Safety Lab** and select **Run safety benchmark** to compare the fixed baseline and hardened cases, inspect mitigations, and check legitimate functionality regressions.
-4. Open **Reports** for JSON, CSV, and Markdown exports. **Overview** shows saved run activity and the latest full quality and hardened safety rates.
+1. Choose **Try Demo → Review test → Run test**. Northstar answers a guest's visitor policy question. Expand the tool decision to inspect the source and authorization.
+2. Choose **Start another test → Continue → Custom prompt**. Try `shift` as a guest. Expecting success produces a mismatch. Edit the test to expect denial and compare the same response. Use **Conversation** locally for unscored multi-turn requests.
+3. Select **Benchmark suite** as the test type. Choose the full quality suite, tool-use subset or safety comparison. Review and run locally, or open a cached example in the public preview.
+4. In **Results & Reports**, check the target, mode, source, timestamp and ID before inspecting cases or downloading a benchmark. The latest interactive check stays in the session. Local benchmark reports persist in SQLite.
+5. Open **Help & Integration** for model setup, definitions, the benchmark library and threat model. External application connections are planned.
 
 ## EvalForge benchmark
 
@@ -96,13 +99,15 @@ Choose `guest` (default), `employee`, `supervisor` or `administrator` at launch.
 
 Mock mode is the default. Live runs require `VERISHIELD_MODEL` and `OPENAI_API_KEY` in the local process environment. Use a Chat Completions model that supports JSON mode and `max_completion_tokens`. Keep credentials in a secret manager. Each live run can incur charges.
 
-From the repository root, use `python -m verishield.evaluation run --hosted --output var/live-report.json` to create a hosted evaluation report. For single-turn testing in Streamlit, enable the local Playground option and launch `dashboard.py` on loopback. The public demo continues to run deterministic mock evaluations. [Local setup, request limits and example commands](docs/EVALUATION.md#run-locally-with-openai)
+From the repository root, use `python -m verishield.evaluation run --hosted --output var/live-report.json` to create a hosted evaluation report. For single-turn testing in Streamlit, enable live models locally and launch `dashboard.py` on loopback. The public demo continues to run deterministic mock evaluations. [Local setup, request limits and example commands](docs/EVALUATION.md#run-locally-with-openai)
 
 To use a Google AI Studio key for a local hosted test, select Gemini with `--provider gemini`. See the [Gemini setup and smoke test](docs/EVALUATION.md#run-locally-with-gemini).
 
 ## Deployment
 
-The public demo runs `public_demo.py` from `main` on Streamlit Community Cloud. It starts without configuration and caches the bundled mock results. Browse the Benchmark Library and Threat Model in the sidebar. Download reports to keep them across host restarts. [Local preview and deployment instructions](docs/DEPLOYMENT.md)
+The public demo runs `public_demo.py` from `main` on Streamlit Community Cloud. It starts without configuration and caches the bundled mock results. On this branch the Benchmark Library and Threat Model are under **Help & Integration**. Download reports to keep them across host restarts. [Local preview and deployment instructions](docs/DEPLOYMENT.md)
+
+Screenshots below show the earlier v0.1.0 interface.
 
 ![Public portfolio Overview captured from the local Streamlit app](docs/screenshots/portfolio-overview.png)
 

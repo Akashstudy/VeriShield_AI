@@ -12,7 +12,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run public_demo.py --server.address 127.0.0.1
 ```
 
-Open the local URL printed by Streamlit. Check Overview, the canned Playground scenarios, the full and tool-use evaluation datasets, the Safety Lab comparison, and the Reports downloads.
+Open the local URL printed by Streamlit. On this development branch check **Try Demo**, a custom prompt, both quality suites and the safety comparison under **New Test**. Open **Results & Reports** for downloads and **Help & Integration** for reference material. The currently published interface predates these navigation changes.
 
 ## Recreate the deployment
 
@@ -26,14 +26,14 @@ Open the local URL printed by Streamlit. Check Overview, the canned Playground s
 | Setting | Portfolio app | Local workbench |
 | --- | --- | --- |
 | `VERISHIELD_DB` | Unused | Optional SQLite path. Defaults to `var/verishield.sqlite3`. Back up the file before an upgrade. |
-| `VERISHIELD_MODEL`, `OPENAI_API_KEY` | Unused. Leave secrets empty. | Optional local live CLI and Playground. Set credentials through a secret manager. |
+| `VERISHIELD_MODEL`, `OPENAI_API_KEY` | Unused. Leave secrets empty. | Optional local live CLI and workbench. Set credentials through a secret manager. |
 | `VERISHIELD_GEMINI_MODEL`, `GEMINI_API_KEY` | Unused. Leave secrets empty. | Optional local Gemini provider. See the [Gemini setup](EVALUATION.md#run-locally-with-gemini). |
-| `VERISHIELD_ENABLE_LOCAL_HOSTED` | Unused | Set to `1` only for a local or access-controlled workbench. The Playground requires consent before live requests. |
-
-Older local environment settings with the `VOICEGUARD_` prefix still work when the corresponding `VERISHIELD_` setting is absent. With no database override, an existing `var/voiceguard.sqlite3` is reused if `var/verishield.sqlite3` does not exist.
+| `VERISHIELD_ENABLE_LOCAL_HOSTED` | Unused | Set to `1` only for a local or access-controlled workbench. Each live test requires explicit consent. |
 | Streamlit configuration | Checked-in theme, headless launch, usage reporting disabled, CORS and XSRF protections enabled | Same settings. Use the loopback address for the interactive local workbench. |
 
-The public app reads bundled synthetic fixtures and keeps one benchmark snapshot and at most four predefined scenario results per process. Cache entries disappear when the process restarts. The Playground also accepts a custom prompt of up to 500 characters and runs one case through the hardened assistant with the deterministic mock. Only the latest custom evaluation is held in the visitor's Streamlit session. Custom prompts and results stay out of the shared cache, database, and benchmark reports. The fixture baseline runs only inside the predefined comparison. The Playground exposes only synthetic profiles and tools.
+Older local environment settings with the `VOICEGUARD_` prefix still work when the corresponding `VERISHIELD_` setting is absent. With no database override, an existing `var/voiceguard.sqlite3` is reused if `var/verishield.sqlite3` does not exist.
+
+The public app reads bundled synthetic fixtures and keeps one benchmark snapshot and at most four predefined scenario results per process. Cache entries disappear when the process restarts. New Test also accepts a custom prompt of up to 500 characters and runs one case through the hardened assistant with the deterministic mock. The draft and latest interactive result stay in the visitor’s Streamlit session. Custom prompts and results stay out of the shared cache, database, and benchmark reports. The fixture baseline runs only inside the predefined comparison. New Test exposes only synthetic profiles and tools.
 
 The host manages capacity and can hibernate or restart the process. Treat this as a portfolio demo. Record the branch commit before updating. For rollback, point the published app at a branch carrying the previous verified release and repeat the smoke checks.
 

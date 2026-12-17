@@ -9,17 +9,25 @@ flowchart LR
     Visitor[Browser] --> Public[Streamlit public_demo.py]
     Public --> Scenario[Fixed hardened scenarios]
     Public --> Bench[Bundled EvalForge and AgentShield suites]
+    Public --> Custom[One custom mock check]
+    Custom --> Session[Session-only report]
+    Session --> View
     Scenario --> Cache[Bounded process-local cache]
     Bench --> Cache
     Cache --> View[Dashboard views and downloadable reports]
     Local[Local dashboard.py] --> SQLite[(Local SQLite history)]
 ```
 
-The public entry point shares presentation code with the local workbench. It caches validated bundled benchmark results in memory. Both entry points can send a custom prompt to EvalForge as a one-case dataset. Each submission creates a fresh Northstar mock session, and the latest result stays in the visitor's session. The local dashboard persists bundled benchmark runs separately. [Deployment guide](DEPLOYMENT.md)
+## Guided dashboard
 
-## Stage 5 dashboard
+Both entry points use the same Streamlit navigation. `dashboard.py` at the repository root can opt into hosted providers. `public_demo.py` always selects the public workspace, which disables hosted provider selection, SQLite and interactive use of the baseline.
 
-`dashboard.py` launches the presentation module. Evaluations and Safety Lab call the existing mock and fixed-suite runners. Each safety pair is saved in a single SQLite row. The Overview and Reports pages read persisted dashboard runs. The playground uses a separate hardened assistant per selected profile and session. Its state resets when the profile changes or the operator selects Reset session.
+- `dashboard` owns Home, navigation, setup help and the reference library. `guided_test` keeps a draft in Streamlit session state, validates it, then runs only on submission. The local conversation keeps a separate assistant until a role change or reset.
+- `workspace` defines the fixed scenarios and suite choices. EvalForge scores the final outcome and structure of recommended scenarios, including setup turns. Only fixed mock examples are shared through bounded caches. Custom checks always get a fresh assistant. Local live checks use the existing session budget and require explicit consent on each review.
+- `report_views` renders the selected evidence. The latest interactive result and draft live in the visitor session. Public examples use cache timestamps. A local benchmark uses its original SQLite row ID and UTC save time. `run_history` reads the ten most recent rows, the latest per dataset and the selected record without changing the schema.
+- The report viewer retrieves original quality inputs only when the installed suite fingerprint matches. It keeps restricted synthetic input masked in the safety view. Benchmark files retain their original data formats and include the report ID in filenames.
+
+[Deployment guide](DEPLOYMENT.md) · [Walkthrough](T2_5_WALKTHROUGH.md)
 
 ## Stage 4 AgentShield
 

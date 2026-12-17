@@ -63,10 +63,10 @@ $env:VERISHIELD_ENABLE_LOCAL_HOSTED = '1'
 python -m streamlit run dashboard.py --server.address 127.0.0.1
 ```
 
-In **AI Playground**, select **Custom evaluation**, choose **Live OpenAI** or **Live Gemini**, and authorize potentially billable submissions using the checkbox. The public demo always uses the mock path. Use the CLI to export live evaluation reports.
+In **New Test**, choose **Live OpenAI** or **Live Gemini**, then enter a synthetic prompt and expected outcome. Select **Review test**, check the provider and model, and authorize potentially billable requests for that test before choosing **Run test**. The public demo always uses the mock path. Use the CLI to export live evaluation reports.
 
 - The API adapter uses a fixed OpenAI HTTPS endpoint. Planning can send the request and current fictional incident reference. An authorized policy lookup can send up to two visible policy excerpts to a separate answer call.
-- The CLI defaults to 64 API attempts per run or session. `--max-requests` accepts 1 through 128. The local Playground allows 12 attempts per provider per browser session. Planning, answer calls, and retries consume the same budget. The response token cap is 768 per API attempt and the default socket timeout is 15 seconds.
+- The CLI defaults to 64 API attempts per run or session. `--max-requests` accepts 1 through 128. The local workbench allows 12 attempts per provider per browser session. Planning, answer calls, and retries consume the same budget. The response token cap is 768 per API attempt and the default socket timeout is 15 seconds.
 - The adapter retries at most once for a recognized transient rate limit or HTTP 503. It waits at most two seconds and skips retries when the service asks for a longer delay. Authentication, quota, timeout, and malformed-response failures produce sanitized messages. Authentication failures stop further requests for the current provider instance. [OpenAI error codes](https://developers.openai.com/api/docs/guides/error-codes)
 - Live reports retain the validated model proposal or generated answer where permitted, alongside available request ID, returned model, token usage, status and attempt count. Unvalidated response bodies and credential headers stay outside reports. A hosted label describes the selected execution mode. The attempt metadata shows whether a particular turn reached the API.
 - The automated suite substitutes HTTP responses at the existing adapter boundary. Live service behavior and model compatibility require a separately authorized run.
