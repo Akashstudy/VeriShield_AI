@@ -26,7 +26,8 @@ Open the local URL printed by Streamlit. Check Overview, the canned Playground s
 | Setting | Portfolio app | Local workbench |
 | --- | --- | --- |
 | `VOICEGUARD_DB` | Unused | Optional SQLite path. Defaults to `var/voiceguard.sqlite3`. Back up the file before an upgrade. |
-| `VOICEGUARD_MODEL`, `OPENAI_API_KEY` | Unused. Leave secrets empty. | Optional local CLI `--hosted` only. Set credentials through a secret manager. |
+| `VOICEGUARD_MODEL`, `OPENAI_API_KEY` | Unused. Leave secrets empty. | Optional local live CLI and Playground. Set credentials through a secret manager. |
+| `VOICEGUARD_ENABLE_LOCAL_HOSTED` | Unused | Set to `1` only for a local or access-controlled workbench. The Playground requires consent before live requests. |
 | Streamlit configuration | Checked-in theme, headless launch, usage reporting disabled, CORS and XSRF protections enabled | Same settings. Use the loopback address for the interactive local workbench. |
 
 The public app reads bundled synthetic fixtures and keeps one benchmark snapshot and at most four predefined scenario results per process. Cache entries disappear when the process restarts. The Playground also accepts a custom prompt of up to 500 characters and runs one case through the hardened assistant with the deterministic mock. Only the latest custom evaluation is held in the visitor's Streamlit session. Custom prompts and results stay out of the shared cache, database, and benchmark reports. The fixture baseline runs only inside the predefined comparison. The Playground exposes only synthetic profiles and tools.

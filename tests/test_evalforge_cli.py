@@ -55,6 +55,7 @@ def test_hosted_configuration_is_explicit_and_does_not_record_key(monkeypatch, t
         network.assert_called_once()
     assert load_report(report).provider.identifier == "openai-chat/test-model"
     assert load_report(report).provider.mode == "hosted"
+    assert load_report(report).cases[0].responses[0]["provider_calls"][0]["phase"] == "planning"
     assert "fixture-key" not in report.read_text(encoding="utf-8")
 
 

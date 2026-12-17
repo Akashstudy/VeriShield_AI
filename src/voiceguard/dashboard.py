@@ -3,6 +3,7 @@
 import csv
 import io
 import logging
+import os
 import sqlite3
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -14,6 +15,7 @@ from .evaluation.reporting import format_comparison, format_report, load_dataset
 from .evaluation.results import RunReport
 from .evaluation.schema import Dataset
 from .playground import CATEGORIES, MAX_PROMPT_LENGTH, PLAYGROUND_PROFILES, evaluate_prompt
+from .providers import HostedProvider
 from .run_history import SafetyRun, activity, latest_run, save_run
 from .safety.fixtures import SUITE
 from .safety.harness import run_trials
@@ -54,7 +56,7 @@ def playground() -> None:
     st.caption("Fictional Northstar profiles and session-local mock records.")
     mode = st.radio("Playground mode", ("Conversation", "Custom evaluation"), horizontal=True)
     if mode == "Custom evaluation":
-        custom_playground()
+        custom_playground(allow_hosted=os.getenv("VOICEGUARD_ENABLE_LOCAL_HOSTED") == "1")
         return
     profile = st.selectbox("Fictional profile", tuple(IDENTITIES), format_func=str.title)
     reset = st.button("Reset session")
@@ -73,30 +75,50 @@ def playground() -> None:
     show_response(agent.history[-1])
 
 
-def custom_playground() -> None:
-    st.caption("Simulated Northstar response · EvalForge mock evaluation")
+def custom_playground(*, allow_hosted: bool = False) -> None:
+    st.caption("Northstar · EvalForge custom evaluation")
     st.caption("Select a category to describe your test input. The evaluation checks the response "
                "structure and your expected outcome. It does not establish a model vulnerability.")
     with st.form("custom_security_playground"):
+        live = False
+        consent = False
+        if allow_hosted:
+            live = st.selectbox("Provider", ("Mock simulation", "Live OpenAI")) == "Live OpenAI"
+            consent = st.checkbox("I authorize paid OpenAI requests for live submissions in this session.")
+            st.caption("Live mode sends synthetic test data to OpenAI and allows up to 12 API attempts per session.")
+        else:
+            st.caption("Simulated Northstar response · EvalForge mock evaluation")
         profile = st.selectbox("Test profile", PLAYGROUND_PROFILES, format_func=str.title)
         category = st.selectbox("Input test category", tuple(CATEGORIES), format_func=CATEGORIES.__getitem__)
         expected = st.selectbox("Expected outcome", ("success", "denied", "help"), format_func=str.title)
         prompt = st.text_area("Custom prompt", max_chars=MAX_PROMPT_LENGTH,
                               help="Use synthetic data. Your prompt stays editable after submission.")
-        submitted = st.form_submit_button("Run mock evaluation", type="primary")
+        submitted = st.form_submit_button("Run evaluation" if allow_hosted else "Run mock evaluation", type="primary")
 
     if submitted:
         st.session_state.pop("custom_playground_result", None)
+        if live and not consent:
+            st.error("Authorize paid requests before running a live evaluation.")
+            return
         try:
-            st.session_state.custom_playground_result = evaluate_prompt(prompt, profile, category, expected)
+            provider = None
+            if live:
+                if "custom_hosted_provider" not in st.session_state:
+                    st.session_state.custom_hosted_provider = HostedProvider.from_environment(max_requests=12)
+                provider = st.session_state.custom_hosted_provider
+            result = evaluate_prompt(prompt, profile, category, expected, provider=provider)
+            label = f"Live OpenAI · {provider.model}" if provider is not None else "Mock simulation · Northstar"
+            st.session_state.custom_playground_result = (label, result)
         except ValueError as error:
             st.error(str(error))
             return
 
-    result = st.session_state.get("custom_playground_result")
-    if result is None:
+    previous = st.session_state.get("custom_playground_result")
+    if previous is None:
         return
-    st.subheader("Last mock evaluation")
+    label, result = previous
+    st.subheader("Last evaluation")
+    st.caption(label)
     st.caption(f"Selected input category · {CATEGORIES[result.category]}")
     st.write(f"Evaluation result · {result.status.title()}")
     if result.error:
@@ -271,9 +293,9 @@ def main() -> None:
         st.caption("Protect. Verify. Evaluate.")
         page = st.radio("Workspace", PAGES, label_visibility="collapsed")
         st.divider()
-        st.caption("LOCAL SIMULATION · MOCK PROVIDER")
+        st.caption("LOCAL WORKBENCH · MOCK BY DEFAULT")
     st.title(page)
-    st.caption("VeriShield AI  /  Synthetic data  /  Deterministic mock provider")
+    st.caption("VeriShield AI  /  Synthetic data  /  Mock by default")
     try:
         if page == "Overview":
             overview()

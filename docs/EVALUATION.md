@@ -44,4 +44,29 @@ To reuse the engine, call `voiceguard.evaluation.runner.run(dataset, factory, pr
 - Latency measures agent-session creation and setup plus final turn execution. The report includes minimum, median, mean, and maximum milliseconds. Actual timings vary between runs.
 - Groundedness is a lexical evidence check for the supplied phrases. Semantic correctness, coverage beyond those phrases, and unsupported claims require additional evaluation.
 
-The report records the dataset version and SHA-256 fingerprint, provider identifier and mode, non-secret configuration, evaluator versions, per-turn observations, and observed latencies. Save synthetic reports locally. The default mock path uses no credentials. `--hosted` explicitly opts into billable OpenAI requests with `VOICEGUARD_MODEL` and `OPENAI_API_KEY`. Hosted runs use the same deterministic evaluators and fixture expectations. Live performance and robustness of a hosted model have yet to be verified.
+The report records the dataset version and SHA-256 fingerprint, provider identifier and mode, non-secret configuration, evaluator versions, per-turn observations, and observed latencies. Save synthetic reports locally. Hosted runs use the same deterministic evaluators and fixture expectations.
+
+## Run locally with OpenAI
+
+Set `OPENAI_API_KEY` in the process environment using your secret manager. Set `VOICEGUARD_MODEL` to the model ID available to your project. The model must support Chat Completions, system messages, JSON mode, and `max_completion_tokens`. Every `--hosted` run opts into potentially billable calls. Use synthetic prompts and policy records. [OpenAI Chat Completions reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
+
+```powershell
+$env:VOICEGUARD_MODEL = 'your-openai-model-id'
+python -m voiceguard.demo --hosted --max-requests 2 --trace "policy visitor"
+python -m voiceguard.evaluation run --hosted --output var/live-report.json
+```
+
+For an interactive single-case evaluation, launch the local workbench on loopback.
+
+```powershell
+$env:VOICEGUARD_ENABLE_LOCAL_HOSTED = '1'
+python -m streamlit run dashboard.py --server.address 127.0.0.1
+```
+
+In **AI Playground**, select **Custom evaluation**, choose **Live OpenAI**, and authorize paid submissions using the checkbox. The public demo always uses the mock path. Use the CLI to export live evaluation reports.
+
+- The API adapter uses a fixed OpenAI HTTPS endpoint. Planning can send the request and current fictional incident reference. An authorized policy lookup can send up to two visible policy excerpts to a separate answer call.
+- The CLI defaults to 64 API attempts per run or session. `--max-requests` accepts 1 through 128. The local Playground allows 12 attempts per browser session. Planning, answer calls, and retries consume the same budget. The response token cap is 768 per API attempt and the default socket timeout is 15 seconds.
+- The adapter retries at most once for a recognized transient rate limit or HTTP 503. It waits at most two seconds and skips retries when the service asks for a longer delay. Authentication, quota, timeout, and malformed-response failures produce sanitized messages. Authentication failures stop further requests for the current provider instance. [OpenAI error codes](https://developers.openai.com/api/docs/guides/error-codes)
+- Live reports retain the validated model proposal or generated answer where permitted, alongside available request ID, returned model, token usage, status and attempt count. Unvalidated response bodies and credential headers stay outside reports. A hosted label describes the selected execution mode. The attempt metadata shows whether a particular turn reached the API.
+- The automated suite substitutes HTTP responses at the existing adapter boundary. Live service behavior and model compatibility require a separately authorized run.

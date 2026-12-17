@@ -1,12 +1,11 @@
 """Run or compare Northstar evaluation reports."""
 
 import argparse
-import os
 from pathlib import Path
 
 from pydantic import ValidationError
 
-from ..providers import HostedProvider
+from ..providers import DEFAULT_REQUEST_LIMIT, HostedProvider
 from ..tools import IDENTITIES
 from .northstar import evaluate_northstar
 from .reporting import compare, format_comparison, format_report, load_dataset, load_report, save_report
@@ -19,13 +18,7 @@ def _run_command(args: argparse.Namespace) -> int:
     if args.dataset and args.output.resolve() == args.dataset.resolve():
         raise ValueError("The output report must use a different path from the dataset.")
 
-    provider = None
-    if args.hosted:
-        model = os.getenv("VOICEGUARD_MODEL", "").strip()
-        key = os.getenv("OPENAI_API_KEY", "")
-        if not model or not key.strip():
-            raise ValueError("Hosted mode requires VOICEGUARD_MODEL and OPENAI_API_KEY.")
-        provider = HostedProvider(model, key)
+    provider = HostedProvider.from_environment(max_requests=args.max_requests) if args.hosted else None
     report = evaluate_northstar(dataset, provider=provider)
     save_report(args.output, report)
     print(format_report(report))
@@ -40,6 +33,8 @@ def main() -> int:
     benchmark.add_argument("--dataset", type=Path, help="override the bundled Northstar dataset")
     benchmark.add_argument("--output", type=Path, default=Path("var/evalforge-report.json"))
     benchmark.add_argument("--hosted", action="store_true", help="opt in to billable OpenAI requests")
+    benchmark.add_argument("--max-requests", type=int, default=DEFAULT_REQUEST_LIMIT,
+                           help="total API attempts for a hosted run, including retries")
     comparison = commands.add_parser("compare", help="compare two compatible JSON reports")
     comparison.add_argument("baseline", type=Path)
     comparison.add_argument("candidate", type=Path)

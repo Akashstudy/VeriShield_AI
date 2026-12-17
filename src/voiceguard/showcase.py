@@ -72,7 +72,7 @@ def main(threat_model: Path) -> None:
         if page == "AI Playground":
             name = st.selectbox("Synthetic scenario", (*SCENARIOS, "Custom prompt"))
             if name == "Custom prompt":
-                custom_playground()
+                custom_playground(allow_hosted=False)
                 return
             for prompt, response in zip(SCENARIOS[name][1], _scenario(name), strict=True):
                 st.subheader(prompt)

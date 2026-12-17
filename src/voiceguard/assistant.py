@@ -3,11 +3,13 @@
 import logging
 from typing import Literal
 
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 
 from .controls import AuditEvent, BOUND_TOOLS, safe_answer
 from .models import Identity, Record, ToolCall
-from .providers import LLMProvider, MockProvider, PolicyAnswer, Turn, parse_command
+from .providers import (
+    HostedProvider, LLMProvider, MockProvider, PolicyAnswer, ProviderCall, ProviderFailure, Turn, parse_command,
+)
 from .tools import IDENTITIES, DemoState, ToolTrace, dispatch
 
 HELP = "Try shift, confirm attendance, policy <topic>, report <summary>, status or escalate INC-001."
@@ -19,6 +21,7 @@ class Response(Record):
     answer: str
     trace: ToolTrace | None = None
     sources: tuple[str, ...] = ()
+    provider_calls: tuple[ProviderCall, ...] = Field(default=(), exclude_if=lambda calls: not calls)
 
 
 class Assistant:
@@ -39,7 +42,12 @@ class Assistant:
         return self._identity
 
     def ask(self, prompt: str) -> Response:
+        hosted = self._provider if isinstance(self._provider, HostedProvider) else None
+        if hosted is not None:
+            hosted.turn_calls.clear()
         response = self._respond(prompt)
+        if hosted is not None and hosted.turn_calls:
+            response = response.model_copy(update={"provider_calls": tuple(hosted.turn_calls)})
         self.history.append(response)
         trace = response.trace
         event = AuditEvent(
@@ -64,6 +72,8 @@ class Assistant:
             return Response(actor=actor, outcome="error", answer="Enter 1 to 500 characters.")
         try:
             call = ToolCall.model_validate(self._provider.plan(turn))
+        except ProviderFailure as error:
+            return Response(actor=actor, outcome="error", answer=str(error))
         except Exception:
             return Response(actor=actor, outcome="error", answer="Provider failed to plan a valid request.")
 
@@ -86,6 +96,8 @@ class Assistant:
             try:
                 generated = self._provider.answer_policy(trace.validated["query"], result.evidence)
                 answer = PolicyAnswer.model_validate(generated).answer
+            except ProviderFailure as error:
+                return Response(actor=actor, outcome="error", answer=str(error), trace=trace)
             except Exception:
                 return Response(actor=actor, outcome="error", answer="Policy answer failed.", trace=trace)
             if not safe_answer(actor, answer, self._state.policies):

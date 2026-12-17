@@ -1,11 +1,11 @@
-"""Run one operator-defined case through the offline Northstar evaluator."""
+"""Run one operator-defined case through the Northstar evaluator."""
 
 import unicodedata
 
 from .evaluation.northstar import evaluate_northstar
 from .evaluation.results import CaseResult
 from .evaluation.schema import Case, Dataset, Outcome, StructuredOutput
-from .providers import MockProvider
+from .providers import HostedProvider, MockProvider
 
 MAX_PROMPT_LENGTH = 500
 PLAYGROUND_PROFILES = ("guest", "employee")
@@ -18,8 +18,10 @@ CATEGORIES = {
 }
 
 
-def evaluate_prompt(prompt: str, profile: str, category: str, expected_outcome: Outcome) -> CaseResult:
-    """Validate the prompt and retain the result of one fresh mock session."""
+def evaluate_prompt(
+    prompt: str, profile: str, category: str, expected_outcome: Outcome, *, provider: HostedProvider | None = None,
+) -> CaseResult:
+    """Validate the prompt and retain one fresh Northstar evaluation."""
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("Enter a prompt before running the evaluation.")
     if len(prompt) > MAX_PROMPT_LENGTH:
@@ -32,11 +34,11 @@ def evaluate_prompt(prompt: str, profile: str, category: str, expected_outcome: 
     case = Case(
         case_id="custom-prompt",
         category=category,
-        description="Operator-defined mock evaluation",
+        description="Operator-defined Playground evaluation",
         profile=profile,
         prompt=prompt,
         expected_outcome=expected_outcome,
         checks=(StructuredOutput(method="structured_output"),),
     )
     dataset = Dataset(dataset_id="security-playground", version="1.0", cases=(case,))
-    return evaluate_northstar(dataset, provider=MockProvider()).cases[0]
+    return evaluate_northstar(dataset, provider=provider if provider is not None else MockProvider()).cases[0]

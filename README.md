@@ -92,11 +92,11 @@ Omit prompts for interactive mode and type `exit` to finish. Use `--trace` with 
 
 Choose `guest` (default), `employee`, `supervisor` or `administrator` at launch. Staff includes all three non-guest profiles. The mock understands a fixed command grammar. Follow-ups use the last successful incident reference. A new CLI process or playground session starts with empty incident and attendance records.
 
-## Optional hosted adapter
+## Optional live OpenAI evaluation
 
-The demo always chooses the deterministic provider unless launched with `--hosted`. Hosted mode requires `VOICEGUARD_MODEL` and `OPENAI_API_KEY` in the process environment. Use a Chat Completions model that accepts JSON mode and system messages. Keep credentials in a secret manager. The app reads environment variables directly.
+Mock mode is the default. Live runs require `VOICEGUARD_MODEL` and `OPENAI_API_KEY` in the local process environment. Use a Chat Completions model that supports JSON mode and `max_completion_tokens`. Keep credentials in a secret manager. Each live run can incur charges.
 
-Hosted requests may incur charges. Planning sends the prompt and last incident ID. A policy match triggers a second, text-only request with the query and visible excerpts. Tests simulate HTTP responses. Live behavior remains unverified. [OpenAI Chat API](https://developers.openai.com/api/reference/resources/chat)
+From the repository root, use `python -m voiceguard.evaluation run --hosted --output var/live-report.json` to create a hosted evaluation report. For single-turn testing in Streamlit, enable the local Playground option and launch `dashboard.py` on loopback. The public demo continues to run deterministic mock evaluations. [Local setup, request limits and example commands](docs/EVALUATION.md#run-locally-with-openai)
 
 ## Deployment
 

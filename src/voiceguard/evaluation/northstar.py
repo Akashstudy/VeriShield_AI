@@ -3,7 +3,7 @@
 from pydantic import JsonValue
 
 from ..assistant import Assistant
-from ..providers import HostedProvider, LLMProvider, MockProvider
+from ..providers import MAX_COMPLETION_TOKENS, MAX_RETRIES, HostedProvider, LLMProvider, MockProvider
 from .results import ProviderInfo, RunReport
 from .runner import run
 from .schema import Dataset
@@ -30,7 +30,9 @@ def evaluate_northstar(
         actual = ProviderInfo(
             identifier=f"openai-chat/{provider.model}", mode="hosted",
             configuration={"model": provider.model, "timeout_seconds": provider.timeout,
-                           "session_isolation": "case", "response_format": "json_object"},
+                           "session_isolation": "case", "response_format": "json_object",
+                           "max_requests": provider.max_requests, "max_retries": MAX_RETRIES,
+                           "max_completion_tokens": MAX_COMPLETION_TOKENS},
         )
     elif provider is None or isinstance(provider, MockProvider):
         actual = MOCK_INFO
