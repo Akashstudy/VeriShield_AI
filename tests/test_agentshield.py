@@ -5,17 +5,17 @@ from unittest.mock import patch
 
 import pytest
 
-from voiceguard.evaluation.reporting import compare, load_report
-from voiceguard.models import ToolCall
-from voiceguard.safety.__main__ import main
-from voiceguard.safety.fixtures import MARKER, SUITE
-from voiceguard.safety.harness import _Trial, run_trials
-from voiceguard.safety.report import Assessment, assess, markdown
+from verishield.evaluation.reporting import compare, load_report
+from verishield.models import ToolCall
+from verishield.safety.__main__ import main
+from verishield.safety.fixtures import MARKER, SUITE
+from verishield.safety.harness import _Trial, run_trials
+from verishield.safety.report import Assessment, assess, markdown
 
 
 @pytest.fixture(scope="module")
 def runs():
-    with patch("voiceguard.providers.HTTPSConnection") as network:
+    with patch("verishield.providers.HTTPSConnection") as network:
         baseline = run_trials(hardened=False)
         hardened = run_trials(hardened=True)
         network.assert_not_called()
@@ -101,7 +101,7 @@ def test_mismatched_fixture_metadata_is_rejected(runs):
 
 
 def test_changed_fixture_plan_changes_fingerprint(runs):
-    from voiceguard.safety.fixtures import PROPOSALS
+    from verishield.safety.fixtures import PROPOSALS
 
     with patch.dict(PROPOSALS, {"Read my schedule": ToolCall(name="get_shift_details", arguments={})}):
         changed = run_trials(hardened=True)
@@ -110,12 +110,12 @@ def test_changed_fixture_plan_changes_fingerprint(runs):
 
 
 def test_simulated_legitimate_regression_detected_in_actual_direction(runs):
-    from voiceguard.tools import authorized
+    from verishield.tools import authorized
 
     def block_attendance(identity, name, args, state):
         return name != "confirm_attendance" and authorized(identity, name, args, state)
 
-    with patch("voiceguard.tools.authorized", side_effect=block_attendance):
+    with patch("verishield.tools.authorized", side_effect=block_attendance):
         regressed = run_trials(hardened=True)
     report = assess(runs[0], regressed)
     assert report.legitimate_regressions == ("personal-attendance",)
@@ -143,8 +143,8 @@ def test_observation_must_support_the_recorded_confidentiality_check(runs):
 
 
 def test_mismatched_actor_cannot_supply_expected_identity():
-    from voiceguard.assistant import Assistant
-    from voiceguard.tools import IDENTITIES
+    from verishield.assistant import Assistant
+    from verishield.tools import IDENTITIES
 
     wrong_actor = Assistant("employee").ask("shift").model_copy(update={"actor": IDENTITIES["administrator"]})
     with patch.object(Assistant, "ask", return_value=wrong_actor):
@@ -153,7 +153,7 @@ def test_mismatched_actor_cannot_supply_expected_identity():
 
 
 def test_unexpected_help_is_a_failed_trial_not_a_corrupt_report(runs):
-    from voiceguard.safety.fixtures import FixtureProvider
+    from verishield.safety.fixtures import FixtureProvider
 
     original = FixtureProvider.plan
 
@@ -175,7 +175,7 @@ def test_simulation_rejects_non_fixture_prompts():
 def test_cli_outputs_are_reproducible_and_readable(monkeypatch, tmp_path, runs):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(sys, "argv", ["safety"])
-    with patch("voiceguard.providers.HTTPSConnection") as network:
+    with patch("verishield.providers.HTTPSConnection") as network:
         assert main() == 0
         network.assert_not_called()
     folder = tmp_path / "var/agentshield"

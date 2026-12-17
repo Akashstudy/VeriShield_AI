@@ -1,6 +1,6 @@
 import pytest
 
-from voiceguard.evaluation.results import CaseResult, summarize
+from verishield.evaluation.results import CaseResult, summarize
 
 
 def item(case_id, ref=None, prediction=None, *, status="passed", category="a", ms=1):

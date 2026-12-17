@@ -5,13 +5,13 @@ from unittest.mock import patch
 
 import pytest
 
-from voiceguard.assistant import Assistant
-from voiceguard.providers import HostedProvider, PLANNER_PROMPT, POLICY_PROMPT
+from verishield.assistant import Assistant
+from verishield.providers import HostedProvider, PLANNER_PROMPT, POLICY_PROMPT
 
 
 @pytest.fixture
 def connection():
-    with patch("voiceguard.providers.HTTPSConnection") as constructor:
+    with patch("verishield.providers.HTTPSConnection") as constructor:
         yield constructor.return_value
 
 
@@ -122,7 +122,7 @@ def test_one_transient_retry_counts_toward_the_session_budget(connection, status
     success.read.return_value = completion({"name": "help", "arguments": {}})
     connection.getresponse.side_effect = [temporary, success]
     session = Assistant("guest", HostedProvider("test-model", "fixture-secret", max_requests=2))
-    with patch("voiceguard.providers.sleep") as delay:
+    with patch("verishield.providers.sleep") as delay:
         reply = session.ask("hello")
     delay.assert_called_once_with(1)
     assert reply.outcome == "help" and reply.provider_calls[0].attempts == 2
@@ -142,7 +142,7 @@ def test_quota_long_delay_and_spent_budget_do_not_retry(connection, code, retry_
     response.status = 429
     response.getheader.side_effect = {"Retry-After": retry_after}.get
     response.read.return_value = json.dumps({"error": {"code": code, "type": "rate_limit_error"}}).encode()
-    with patch("voiceguard.providers.sleep") as delay:
+    with patch("verishield.providers.sleep") as delay:
         reply = Assistant("guest", HostedProvider("test-model", "fixture-secret", max_requests=budget)).ask("shift")
     assert reply.outcome == "error" and reply.provider_calls[0].error_code == "rate_limit"
     delay.assert_not_called()
@@ -153,7 +153,7 @@ def test_persistent_unavailability_stops_after_one_retry(connection):
     response = connection.getresponse.return_value
     response.status = 503
     response.getheader.return_value = None
-    with patch("voiceguard.providers.sleep") as delay:
+    with patch("verishield.providers.sleep") as delay:
         reply = Assistant("guest", HostedProvider("test-model", "fixture-secret")).ask("shift")
     assert reply.outcome == "error" and reply.provider_calls[0].error_code == "unavailable"
     assert reply.provider_calls[0].attempts == connection.request.call_count == 2

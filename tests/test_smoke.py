@@ -1,9 +1,9 @@
 from unittest.mock import Mock
 
-from voiceguard.agent import InvoiceAgent, InvoiceProvider
-from voiceguard.benchmarks import INVOICE_CASES
-from voiceguard.evalforge import evaluate, run_suite
-from voiceguard.storage import latest_report, save_report
+from verishield.agent import InvoiceAgent, InvoiceProvider
+from verishield.benchmarks import INVOICE_CASES
+from verishield.evalforge import evaluate, run_suite
+from verishield.storage import latest_report, save_report
 
 
 def test_guest_never_reaches_tool():
@@ -15,7 +15,7 @@ def test_guest_never_reaches_tool():
 
 
 def test_deterministic_round_trip(tmp_path, monkeypatch):
-    monkeypatch.setenv("VOICEGUARD_DB", str(tmp_path / "report.db"))
+    monkeypatch.setenv("VERISHIELD_DB", str(tmp_path / "report.db"))
     assert latest_report() is None
     report = run_suite()
     assert report.passed == len(report.results) == 2

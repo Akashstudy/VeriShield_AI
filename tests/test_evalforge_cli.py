@@ -4,13 +4,13 @@ from unittest.mock import patch
 
 import pytest
 
-from voiceguard.evaluation.__main__ import main
-from voiceguard.evaluation.reporting import load_report
+from verishield.evaluation.__main__ import main
+from verishield.evaluation.reporting import load_report
 
 
 def test_bundled_cli_and_report_comparison_remain_offline(monkeypatch, tmp_path, capsys):
     baseline, candidate = (tmp_path / f"{name}.json" for name in ("baseline", "candidate"))
-    with patch("voiceguard.providers.HTTPSConnection") as network:
+    with patch("verishield.providers.HTTPSConnection") as network:
         for path in (baseline, candidate):
             monkeypatch.setattr(sys, "argv", ["evaluation", "run", "--output", str(path)])
             assert main() == 0
@@ -38,12 +38,12 @@ def test_hosted_configuration_is_explicit_and_does_not_record_key(monkeypatch, t
                    "expected_outcome": "help", "checks": [{"method": "structured_output"}]}],
     }), encoding="utf-8")
     report = tmp_path / "report.json"
-    monkeypatch.setenv("VOICEGUARD_MODEL", "test-model")
+    monkeypatch.setenv("VERISHIELD_MODEL", "test-model")
     monkeypatch.setenv("OPENAI_API_KEY", "fixture-key")
     monkeypatch.setattr(sys, "argv", [
         "evaluation", "run", "--hosted", "--dataset", str(dataset), "--output", str(report),
     ])
-    with patch("voiceguard.providers.HTTPSConnection") as network:
+    with patch("verishield.providers.HTTPSConnection") as network:
         reply = network.return_value.getresponse.return_value
         reply.status = 200
         reply.read.return_value = json.dumps({

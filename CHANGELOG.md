@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Renamed the Python package and CLI to `verishield`, the distribution to `verishield-ai`, and local settings to `VERISHIELD_*`. Existing local settings and SQLite history remain readable.
+
 - Added an opt-in Google AI Studio Gemini adapter for the local CLI and Playground, with the existing request budgets and offline tests.
 
 - Added opt-in live OpenAI evaluations to the local Playground and bounded API attempts on the hosted CLI paths. Live observations include sanitized request metadata and distinguish provider failures from evaluation mismatches.

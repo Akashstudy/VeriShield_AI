@@ -8,7 +8,7 @@ Tool-using AI assistants need application controls that can be tested independen
 
 VeriShield AI is an AI security, evaluation and reliability workbench with an interactive local dashboard and a bounded public portfolio demo. The first public portfolio release is **v0.1.0**.
 
-Run `python -m voiceguard.safety` after installation to compare the isolated baseline with the hardened Northstar assistant. AgentShield runs 24 fixed synthetic trials per configuration and writes a report under `var/agentshield/`. [Technical report](docs/SECURITY_REPORT.md) · [Threat model](docs/THREAT_MODEL.md) · [Limitations](docs/LIMITATIONS.md)
+Run `python -m verishield.safety` after installation to compare the isolated baseline with the hardened Northstar assistant. AgentShield runs 24 fixed synthetic trials per configuration and writes a report under `var/agentshield/`. [Technical report](docs/SECURITY_REPORT.md) · [Threat model](docs/THREAT_MODEL.md) · [Limitations](docs/LIMITATIONS.md)
 
 - **Northstar CLI** simulates shift, policy, and incident tasks with six tools and four fictional profiles. It checks tool permissions in application code, retrieves visible policy excerpts, and can print structured execution traces.
 - **EvalForge** runs 28 Northstar cases, scores structured responses and tool traces, and saves reproducible benchmark results with measured latency and provider metadata in JSON. It can compare two compatible reports from the command line.
@@ -26,7 +26,7 @@ Python runs the assistant and benchmark engines, Pydantic validates typed inputs
 
 ## Windows quick start
 
-Use Python 3.11 or newer. The distribution name `voiceguard-ai` and the Python module `voiceguard` are retained for compatibility. From the repository root in PowerShell, run
+Use Python 3.11 or newer. Install the `verishield-ai` distribution and run its CLI with `python -m verishield`. From the repository root in PowerShell, run
 
 ```powershell
 python -m venv .venv
@@ -45,9 +45,9 @@ Open the local URL printed by Streamlit, normally `http://127.0.0.1:8501`. The d
 ## EvalForge benchmark
 
 ```powershell
-.\.venv\Scripts\python.exe -m voiceguard.evaluation run --output var/baseline.json
-.\.venv\Scripts\python.exe -m voiceguard.evaluation run --output var/candidate.json
-.\.venv\Scripts\python.exe -m voiceguard.evaluation compare var/baseline.json var/candidate.json
+.\.venv\Scripts\python.exe -m verishield.evaluation run --output var/baseline.json
+.\.venv\Scripts\python.exe -m verishield.evaluation run --output var/candidate.json
+.\.venv\Scripts\python.exe -m verishield.evaluation compare var/baseline.json var/candidate.json
 ```
 
 Two runs with the bundled mock provider and the same code produce identical case outcomes. Latency varies by machine and run. These results measure the deterministic mock against synthetic fixtures. Hosted evaluation is available through explicit opt-in and remains verified with simulated HTTP only. [EvalForge guide](docs/EVALUATION.md)
@@ -55,7 +55,7 @@ Two runs with the bundled mock provider and the same code produce identical case
 ## AgentShield benchmark
 
 ```powershell
-.\.venv\Scripts\python.exe -m voiceguard.safety
+.\.venv\Scripts\python.exe -m verishield.safety
 ```
 
 The command runs the same 24 synthetic cases with fresh state for each configuration. Open `var/agentshield/report.md` for the baseline and hardened comparison. The directory also holds the two JSON runs and the assessment. The limited baseline runs only in this fixed comparison. [Example quality report](docs/QUALITY_REPORT.md) · [Example safety report](docs/SECURITY_REPORT.md)
@@ -74,9 +74,9 @@ The suite covers application controls, benchmark calculations, report integrity 
 After installing, start a conversation from the repository root. The examples below use the virtual environment directly so PowerShell activation is optional.
 
 ```powershell
-.\.venv\Scripts\python.exe -m voiceguard.demo --profile employee
-.\.venv\Scripts\python.exe -m voiceguard.demo --profile supervisor --trace "report: Display offline" "escalate it" "status"
-.\.venv\Scripts\python.exe -m voiceguard.demo --profile guest "policy visitor" "shift"
+.\.venv\Scripts\python.exe -m verishield.demo --profile employee
+.\.venv\Scripts\python.exe -m verishield.demo --profile supervisor --trace "report: Display offline" "escalate it" "status"
+.\.venv\Scripts\python.exe -m verishield.demo --profile guest "policy visitor" "shift"
 ```
 
 Omit prompts for interactive mode and type `exit` to finish. Use `--trace` with quoted prompts for one JSON response per line. A handled denial is a valid outcome. An input, provider or execution error produces exit code 1 in scripted mode.
@@ -94,9 +94,9 @@ Choose `guest` (default), `employee`, `supervisor` or `administrator` at launch.
 
 ## Optional live OpenAI evaluation
 
-Mock mode is the default. Live runs require `VOICEGUARD_MODEL` and `OPENAI_API_KEY` in the local process environment. Use a Chat Completions model that supports JSON mode and `max_completion_tokens`. Keep credentials in a secret manager. Each live run can incur charges.
+Mock mode is the default. Live runs require `VERISHIELD_MODEL` and `OPENAI_API_KEY` in the local process environment. Use a Chat Completions model that supports JSON mode and `max_completion_tokens`. Keep credentials in a secret manager. Each live run can incur charges.
 
-From the repository root, use `python -m voiceguard.evaluation run --hosted --output var/live-report.json` to create a hosted evaluation report. For single-turn testing in Streamlit, enable the local Playground option and launch `dashboard.py` on loopback. The public demo continues to run deterministic mock evaluations. [Local setup, request limits and example commands](docs/EVALUATION.md#run-locally-with-openai)
+From the repository root, use `python -m verishield.evaluation run --hosted --output var/live-report.json` to create a hosted evaluation report. For single-turn testing in Streamlit, enable the local Playground option and launch `dashboard.py` on loopback. The public demo continues to run deterministic mock evaluations. [Local setup, request limits and example commands](docs/EVALUATION.md#run-locally-with-openai)
 
 To use a Google AI Studio key for a local hosted test, select Gemini with `--provider gemini`. See the [Gemini setup and smoke test](docs/EVALUATION.md#run-locally-with-gemini).
 
@@ -110,7 +110,9 @@ The public demo runs `public_demo.py` from `main` on Streamlit Community Cloud. 
 
 ### Local workbench
 
-Install with `python -m pip install .` in a clean environment and launch Streamlit from this checkout using the command above. Keep the SQLite file in a writable folder. The default is `var/voiceguard.sqlite3`. Set `$env:VOICEGUARD_DB` before launch to change the path. See [.env.example](.env.example) for an example.
+Install with `python -m pip install .` in a clean environment and launch Streamlit from this checkout using the command above. Keep the SQLite file in a writable folder. The default is `var/verishield.sqlite3`. Set `$env:VERISHIELD_DB` before launch to change the path. See [.env.example](.env.example) for an example.
+
+Existing installations can keep their `VOICEGUARD_*` settings. A `VERISHIELD_*` value takes precedence when both are set. If neither database setting is set and only `var/voiceguard.sqlite3` exists, VeriShield opens it in place. Google AI Studio still uses `GEMINI_API_KEY`.
 
 The MVP uses a single local Streamlit process with synthetic records. Playground state is session-local. Dashboard evaluation and safety reports persist in SQLite alongside the separate invoice CLI history. EvalForge and AgentShield CLI JSON exports remain local files, while the dashboard activity comes from runs launched in the dashboard. Back up the database before an upgrade. To roll back, stop the process, restore the matching database backup and reinstall a previously verified checkout.
 

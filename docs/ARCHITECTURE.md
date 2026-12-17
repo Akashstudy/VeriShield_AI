@@ -23,7 +23,7 @@ The public entry point shares presentation code with the local workbench. It cac
 
 ## Stage 4 AgentShield
 
-The `voiceguard.safety` entry point runs a closed suite through EvalForge. Each profile and prompt pair gets private demo state. The baseline simulator uses a coarse staff gate and local mock operations. Hardened trials use `Assistant.ask`, the normal application's dispatch path and an instrumented mock provider. Each observation includes state and disclosure indicators. The assessment compares compatible reports and derives demonstration findings from failed cases with observed effects. [Threat model and data flow](THREAT_MODEL.md)
+The `verishield.safety` entry point runs a closed suite through EvalForge. Each profile and prompt pair gets private demo state. The baseline simulator uses a coarse staff gate and local mock operations. Hardened trials use `Assistant.ask`, the normal application's dispatch path and an instrumented mock provider. Each observation includes state and disclosure indicators. The assessment compares compatible reports and derives demonstration findings from failed cases with observed effects. [Threat model and data flow](THREAT_MODEL.md)
 
 ## Stage 3 EvalForge
 

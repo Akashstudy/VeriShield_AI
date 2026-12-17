@@ -3,10 +3,10 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from voiceguard.evaluation.reporting import compare, load_dataset, load_report, save_report
-from voiceguard.evaluation.results import ProviderInfo
-from voiceguard.evaluation.runner import run
-from voiceguard.evaluation.schema import Dataset
+from verishield.evaluation.reporting import compare, load_dataset, load_report, save_report
+from verishield.evaluation.results import ProviderInfo
+from verishield.evaluation.runner import run
+from verishield.evaluation.schema import Dataset
 
 MOCK = ProviderInfo(identifier="fixture-agent", mode="mock")
 

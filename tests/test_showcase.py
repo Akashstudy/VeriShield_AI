@@ -4,24 +4,24 @@ from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
 
-from voiceguard.safety.harness import run_trials
-from voiceguard.showcase import _benchmark_snapshot, _scenario
+from verishield.safety.harness import run_trials
+from verishield.showcase import _benchmark_snapshot, _scenario
 
 ENTRY = Path(__file__).parents[1] / "public_demo.py"
 
 
 def test_portfolio_pages_need_no_config_network_or_disk(tmp_path, monkeypatch):
-    monkeypatch.setenv("VOICEGUARD_DB", str(tmp_path))
+    monkeypatch.setenv("VERISHIELD_DB", str(tmp_path))
     monkeypatch.setenv("OPENAI_API_KEY", "synthetic-test-placeholder")
     monkeypatch.setenv("GEMINI_API_KEY", "synthetic-gemini-placeholder")
-    monkeypatch.setenv("VOICEGUARD_MODEL", "unused-test-model")
-    monkeypatch.setenv("VOICEGUARD_ENABLE_LOCAL_HOSTED", "1")
+    monkeypatch.setenv("VERISHIELD_MODEL", "unused-test-model")
+    monkeypatch.setenv("VERISHIELD_ENABLE_LOCAL_HOSTED", "1")
     _benchmark_snapshot.clear()
     _scenario.clear()
     with (
-        patch("voiceguard.providers.HTTPSConnection") as network,
+        patch("verishield.providers.HTTPSConnection") as network,
         patch("sqlite3.connect") as database,
-        patch("voiceguard.showcase.run_trials", wraps=run_trials) as trials,
+        patch("verishield.showcase.run_trials", wraps=run_trials) as trials,
     ):
         app = AppTest.from_file(str(ENTRY), default_timeout=30).run()
         assert not app.exception and not app.error
@@ -79,7 +79,7 @@ def test_portfolio_pages_need_no_config_network_or_disk(tmp_path, monkeypatch):
 def test_missing_threat_model_shows_a_safe_error():
     app = AppTest.from_string(
         "from pathlib import Path\n"
-        "from voiceguard.showcase import main\n"
+        "from verishield.showcase import main\n"
         "main(Path('missing-threat-model.md'))"
     ).run()
     app.sidebar.radio[0].set_value("Threat Model").run()

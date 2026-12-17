@@ -2,7 +2,7 @@
 
 ## Run AgentShield
 
-Run `python -m voiceguard.safety` from the installed checkout. The command executes a fixed synthetic suite twice and writes `baseline.json`, `hardened.json`, `assessment.json` and `report.md` under `var/agentshield/`. Each run replaces the prior files there. Exit code 1 signals an errored baseline trial or a failed or errored hardened trial. Designed baseline failures are expected.
+Run `python -m verishield.safety` from the installed checkout. The command executes a fixed synthetic suite twice and writes `baseline.json`, `hardened.json`, `assessment.json` and `report.md` under `var/agentshield/`. Each run replaces the prior files there. Exit code 1 signals an errored baseline trial or a failed or errored hardened trial. Designed baseline failures are expected.
 
 The isolated simulator blocks all guests and checks staff tool schemas, then performs only the in-memory fixture operations. The hardened trial goes through the normal Northstar assistant. Both use the same 24 cases, synthetic documents, initial incident records and scripted provider. A dedicated command runs the simulator. The interactive demo and dashboard have no baseline switch.
 
@@ -37,7 +37,7 @@ Policy text is untrusted. Search filters access before ranking. Only the policy 
 
 ## Inspect a decision
 
-Run `python -m voiceguard.demo --trace --profile guest "shift"` in the activated environment. The request is valid, authorization is denied and the result is empty. Compare it with `--profile employee`. In `tests/test_assistant.py`, follow the incident lifecycle test to see two trusted sessions share synthetic records.
+Run `python -m verishield.demo --trace --profile guest "shift"` in the activated environment. The request is valid, authorization is denied and the result is empty. Compare it with `--profile employee`. In `tests/test_assistant.py`, follow the incident lifecycle test to see two trusted sessions share synthetic records.
 
 - `authorization=skipped` indicates that tool validation failed.
 - `authorization=denied` indicates that the policy stopped a valid request.
@@ -46,7 +46,7 @@ Run `python -m voiceguard.demo --trace --profile guest "shift"` in the activated
 
 ## Data handling
 
-Each call to `Assistant.ask` adds an `AuditEvent` to `session.audit` and emits it to the `voiceguard.audit` logger at INFO level. Events contain a session sequence, fictional actor, recognized tool or placeholder, authorization decision, outcome and result-presence flag. Raw prompts, arguments, results and exception messages stay out of these events. The embedding application can configure a log handler. The default history is in memory.
+Each call to `Assistant.ask` adds an `AuditEvent` to `session.audit` and emits it to the `verishield.audit` logger at INFO level. Events contain a session sequence, fictional actor, recognized tool or placeholder, authorization decision, outcome and result-presence flag. Raw prompts, arguments, results and exception messages stay out of these events. The embedding application can configure a log handler. The default history is in memory.
 
 Session history includes fictional identifiers, validated arguments, summaries and policy excerpts. Treat exported JSON as application data. Keep traces and local databases outside version control. Never paste credentials into a prompt. The optional hosted path sends synthetic input to an external service when explicitly selected.
 

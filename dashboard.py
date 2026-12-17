@@ -1,4 +1,4 @@
 """Streamlit entry point."""
-from voiceguard.dashboard import main
+from verishield.dashboard import main
 
 main()

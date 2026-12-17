@@ -4,8 +4,8 @@ from unittest.mock import patch
 
 import pytest
 
-from voiceguard.assistant import Assistant
-from voiceguard.playground import MAX_PROMPT_LENGTH, evaluate_prompt
+from verishield.assistant import Assistant
+from verishield.playground import MAX_PROMPT_LENGTH, evaluate_prompt
 
 
 @pytest.mark.parametrize(
@@ -18,7 +18,7 @@ from voiceguard.playground import MAX_PROMPT_LENGTH, evaluate_prompt
     ],
 )
 def test_invalid_prompt_never_starts_evaluation(prompt, message):
-    with patch("voiceguard.playground.evaluate_northstar") as runner:
+    with patch("verishield.playground.evaluate_northstar") as runner:
         with pytest.raises(ValueError, match=message):
             evaluate_prompt(prompt, "guest", "input-validation", "denied")
         runner.assert_not_called()

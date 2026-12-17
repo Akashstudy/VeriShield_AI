@@ -3,7 +3,6 @@
 import csv
 import io
 import logging
-import os
 import sqlite3
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -20,6 +19,7 @@ from .run_history import SafetyRun, activity, latest_run, save_run
 from .safety.fixtures import SUITE
 from .safety.harness import run_trials
 from .safety.report import assess, markdown
+from .settings import read_setting
 from .tools import IDENTITIES
 
 PAGES = ("Overview", "AI Playground", "Evaluations", "Safety Lab", "Reports")
@@ -56,7 +56,7 @@ def playground() -> None:
     st.caption("Fictional Northstar profiles and session-local mock records.")
     mode = st.radio("Playground mode", ("Conversation", "Custom evaluation"), horizontal=True)
     if mode == "Custom evaluation":
-        custom_playground(allow_hosted=os.getenv("VOICEGUARD_ENABLE_LOCAL_HOSTED") == "1")
+        custom_playground(allow_hosted=read_setting("ENABLE_LOCAL_HOSTED") == "1")
         return
     profile = st.selectbox("Fictional profile", tuple(IDENTITIES), format_func=str.title)
     reset = st.button("Reset session")

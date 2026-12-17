@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "voiceguard-ai"
+name = "verishield-ai"
 version = "0.1.0"
 description = "VeriShield AI — AI security, evaluation, and reliability platform. Protect. Verify. Evaluate."
 requires-python = ">=3.11"
@@ -21,7 +21,7 @@ dev = ["pytest>=8,<10"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-"voiceguard.evaluation" = ["data/*.json"]
+"verishield.evaluation" = ["data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

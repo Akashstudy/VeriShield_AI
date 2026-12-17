@@ -59,7 +59,7 @@ class Assistant:
             result_returned=bool(trace and trace.result),
         )
         self.audit.append(event)
-        logging.getLogger("voiceguard.audit").info("%s", event.model_dump_json())
+        logging.getLogger("verishield.audit").info("%s", event.model_dump_json())
         return response
 
     def _respond(self, prompt: str) -> Response:

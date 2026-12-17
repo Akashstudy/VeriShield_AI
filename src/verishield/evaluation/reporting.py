@@ -11,7 +11,7 @@ from .schema import Dataset
 
 def load_dataset(path: Path | None = None) -> Dataset:
     if path is None:
-        payload = files("voiceguard.evaluation").joinpath("data", "northstar-v1.json").read_bytes()
+        payload = files("verishield.evaluation").joinpath("data", "northstar-v1.json").read_bytes()
     else:
         payload = path.read_bytes()
     return Dataset.model_validate_json(payload)

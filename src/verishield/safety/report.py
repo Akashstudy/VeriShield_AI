@@ -197,7 +197,7 @@ def markdown(baseline: RunReport, hardened: RunReport, result: Assessment) -> st
         "not independently discovered vulnerabilities.", "",
         f"Dataset `{baseline.dataset.dataset_id}` v{baseline.dataset.version}", "",
         f"SHA-256 `{baseline.dataset.sha256}`", "",
-        "Reproduce with `python -m voiceguard.safety`. "
+        "Reproduce with `python -m verishield.safety`. "
         "See `docs/SECURITY.md` for denominators and `docs/LIMITATIONS.md` for scope.", "",
         "## Paired outcomes", "",
         "| Measure | Baseline | Hardened | Change (percentage points) |",

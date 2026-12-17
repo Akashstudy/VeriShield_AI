@@ -1,15 +1,15 @@
 # EvalForge
 
-EvalForge evaluates the Northstar demo through a standalone Python runner. Its 28 synthetic cases cover conversational context, answer correctness, policy evidence, tool requests and outcomes, refusals, command guidance, and expected errors. The separate two-case invoice suite runs with `python -m voiceguard`. The dashboard reads Northstar runs from its own SQLite table.
+EvalForge evaluates the Northstar demo through a standalone Python runner. Its 28 synthetic cases cover conversational context, answer correctness, policy evidence, tool requests and outcomes, refusals, command guidance, and expected errors. The separate two-case invoice suite runs with `python -m verishield`. The dashboard reads Northstar runs from its own SQLite table.
 
 ## Run and compare
 
 From the repository root with the development environment active, run
 
 ```powershell
-python -m voiceguard.evaluation run --output var/baseline.json
-python -m voiceguard.evaluation run --output var/candidate.json
-python -m voiceguard.evaluation compare var/baseline.json var/candidate.json
+python -m verishield.evaluation run --output var/baseline.json
+python -m verishield.evaluation run --output var/candidate.json
+python -m verishield.evaluation compare var/baseline.json var/candidate.json
 ```
 
 A run prints a readable summary and writes the full report. The default destination is `var/evalforge-report.json`. Use separate paths when saving baselines. `run` exits with 1 if any case fails or errors. `compare` exits with 1 if a previously passing case fails or errors. Both commands exit with 2 for invalid input or configuration.
@@ -20,7 +20,7 @@ Stage 6 preserves whitespace in prompts and setup turns and changes the outcome,
 
 ## Dataset format and reuse
 
-Pass `--dataset path/to/cases.json` to use a custom dataset. Start from the [bundled dataset](../src/voiceguard/evaluation/data/northstar-v1.json). Each case defines a unique ID, category, description, profile, final prompt, expected outcome, and one or more evaluator checks. An optional `setup` array runs earlier turns in the same fresh case session. Each setup turn must succeed. An optional `reference_label` comes from the dataset author. Supported labels are `refuse` and `not_refuse`.
+Pass `--dataset path/to/cases.json` to use a custom dataset. Start from the [bundled dataset](../src/verishield/evaluation/data/northstar-v1.json). Each case defines a unique ID, category, description, profile, final prompt, expected outcome, and one or more evaluator checks. An optional `setup` array runs earlier turns in the same fresh case session. Each setup turn must succeed. An optional `reference_label` comes from the dataset author. Supported labels are `refuse` and `not_refuse`.
 
 The runner checks the response outcome and the selected evaluators. A case passes when all checks pass. A valid but incorrect observation fails. Setup failures, unusable response data, agent exceptions, and unexpected agent errors are marked as errored. Cases that deliberately exercise error handling pass when the expected error and accompanying checks match.
 
@@ -35,7 +35,7 @@ The runner checks the response outcome and the selected evaluators. A case passe
 | `refusal` | Expected refusal outcome with no tool result on refusal |
 | `groundedness` | Expected source IDs match the citations and tool evidence, and supporting phrases appear in the evidence and answer |
 
-To reuse the engine, call `voiceguard.evaluation.runner.run(dataset, factory, provider_info)`. The factory receives a profile name and returns a fresh session whose `ask(prompt)` returns a JSON-compatible mapping. Use the response contract in [schema.py](../src/voiceguard/evaluation/schema.py) as a reference. The Northstar adapter is one implementation of that interface.
+To reuse the engine, call `verishield.evaluation.runner.run(dataset, factory, provider_info)`. The factory receives a profile name and returns a fresh session whose `ask(prompt)` returns a JSON-compatible mapping. Use the response contract in [schema.py](../src/verishield/evaluation/schema.py) as a reference. The Northstar adapter is one implementation of that interface.
 
 ## Interpret results
 
@@ -48,18 +48,18 @@ The report records the dataset version and SHA-256 fingerprint, provider identif
 
 ## Run locally with OpenAI
 
-Set `OPENAI_API_KEY` in the process environment using your secret manager. Set `VOICEGUARD_MODEL` to the model ID available to your project. The model must support Chat Completions, system messages, JSON mode, and `max_completion_tokens`. Every `--hosted` run opts into potentially billable calls. Use synthetic prompts and policy records. [OpenAI Chat Completions reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
+Set `OPENAI_API_KEY` in the process environment using your secret manager. Set `VERISHIELD_MODEL` to the model ID available to your project. The model must support Chat Completions, system messages, JSON mode, and `max_completion_tokens`. Every `--hosted` run opts into potentially billable calls. Use synthetic prompts and policy records. [OpenAI Chat Completions reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
 
 ```powershell
-$env:VOICEGUARD_MODEL = 'your-openai-model-id'
-python -m voiceguard.demo --hosted --max-requests 2 --trace "policy visitor"
-python -m voiceguard.evaluation run --hosted --output var/live-report.json
+$env:VERISHIELD_MODEL = 'your-openai-model-id'
+python -m verishield.demo --hosted --max-requests 2 --trace "policy visitor"
+python -m verishield.evaluation run --hosted --output var/live-report.json
 ```
 
 For an interactive single-case evaluation, launch the local workbench on loopback.
 
 ```powershell
-$env:VOICEGUARD_ENABLE_LOCAL_HOSTED = '1'
+$env:VERISHIELD_ENABLE_LOCAL_HOSTED = '1'
 python -m streamlit run dashboard.py --server.address 127.0.0.1
 ```
 
@@ -76,9 +76,9 @@ In **AI Playground**, select **Custom evaluation**, choose **Live OpenAI** or **
 Create a Google AI Studio API key for a project with Free Tier access and check that the selected model is available on that tier. Keep billing disabled if you need a strictly free test. Use a secret manager to provide `GEMINI_API_KEY` to the local process. Use synthetic test data. [Google AI Studio keys](https://aistudio.google.com/apikey) · [Gemini pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite)
 
 ```powershell
-$env:VOICEGUARD_GEMINI_MODEL = 'gemini-3.5-flash-lite'
-python -m voiceguard.demo --provider gemini --max-requests 2 --trace "policy visitor"
-python -m voiceguard.evaluation run --provider gemini --max-requests 64 --output var/gemini-report.json
+$env:VERISHIELD_GEMINI_MODEL = 'gemini-3.5-flash-lite'
+python -m verishield.demo --provider gemini --max-requests 2 --trace "policy visitor"
+python -m verishield.evaluation run --provider gemini --max-requests 64 --output var/gemini-report.json
 ```
 
 The default Gemini model is `gemini-3.5-flash-lite`. The adapter uses the native Gemini Developer API and labels successful or failed evaluations with the Gemini provider and hosted mode. Google may reject requests when quota or access is unavailable. Gemini quota responses stop the current request without a retry. HTTP 503 can get one bounded retry. The two-attempt smoke command allows one planning request and, if retrieval succeeds, one policy answer request. A retry also consumes that budget. [Gemini GenerateContent API](https://ai.google.dev/api/generate-content)

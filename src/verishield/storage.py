@@ -1,15 +1,20 @@
 """Save complete reports with short-lived SQLite connections."""
 
-import os
 import sqlite3
 from contextlib import closing
 from pathlib import Path
 
 from .models import Report
+from .settings import read_setting
 
 
 def database_path() -> Path:
-    return Path(os.getenv("VOICEGUARD_DB", "var/voiceguard.sqlite3"))
+    configured = read_setting("DB")
+    if configured is not None:
+        return Path(configured)
+    current = Path("var/verishield.sqlite3")
+    legacy = Path("var/voiceguard.sqlite3")
+    return legacy if not current.exists() and legacy.is_file() else current
 
 
 def save_report(report: Report) -> None:

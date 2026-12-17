@@ -3,8 +3,8 @@ from copy import deepcopy
 import pytest
 from pydantic import TypeAdapter
 
-from voiceguard.evaluation.schema import Case, Check, ResponseShape
-from voiceguard.evaluation.scorers import score, score_case
+from verishield.evaluation.schema import Case, Check, ResponseShape
+from verishield.evaluation.scorers import score, score_case
 
 
 @pytest.fixture

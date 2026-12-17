@@ -35,10 +35,10 @@ No critical issue was confirmed in the reviewed paths. The following issues were
 
 ### Evidence in the repository
 
-- R1–R3 and R5 — [boundary regressions](../tests/test_review_boundaries.py), [command binding](../src/voiceguard/assistant.py), [tool dispatch](../src/voiceguard/tools.py) and [evidence controls](../src/voiceguard/controls.py). Commit `6e2c8d8`.
-- R6–R7 — [provider tests](../tests/test_hosted.py), [report and scoring regressions](../tests/test_evaluation_integrity.py) and [report validation](../src/voiceguard/evaluation/results.py). Commit `c1574a8`.
-- R4 — [paired trials](../src/voiceguard/safety/harness.py), [assessment](../src/voiceguard/safety/report.py) and [comparison regressions](../tests/test_agentshield.py). Commit `a9b4c6d`.
-- R8–R9 — [dashboard history](../src/voiceguard/run_history.py) and [Streamlit workflows](../tests/test_dashboard.py). Commit `15b46c4` also preserves a valid help response as an observable failed safety trial.
+- R1–R3 and R5 — [boundary regressions](../tests/test_review_boundaries.py), [command binding](../src/verishield/assistant.py), [tool dispatch](../src/verishield/tools.py) and [evidence controls](../src/verishield/controls.py). Commit `6e2c8d8`.
+- R6–R7 — [provider tests](../tests/test_hosted.py), [report and scoring regressions](../tests/test_evaluation_integrity.py) and [report validation](../src/verishield/evaluation/results.py). Commit `c1574a8`.
+- R4 — [paired trials](../src/verishield/safety/harness.py), [assessment](../src/verishield/safety/report.py) and [comparison regressions](../tests/test_agentshield.py). Commit `a9b4c6d`.
+- R8–R9 — [dashboard history](../src/verishield/run_history.py) and [Streamlit workflows](../tests/test_dashboard.py). Commit `15b46c4` also preserves a valid help response as an observable failed safety trial.
 
 ## Review conclusions
 
@@ -57,10 +57,10 @@ Windows, Python 3.13.5, Pydantic 2.14.4, Streamlit 1.68.0 and pytest 9.2.0. The 
 | Check | Observed result |
 | --- | --- |
 | `python -m pytest -q` | **179 passed**, 0 failed, 0 skipped |
-| `python -m voiceguard` | 2/2 invoice cases passed |
-| `python -m voiceguard.demo` | Employee created and read an incident, escalation denied. Guest received public visitor evidence and was denied a shift lookup. |
-| `python -m voiceguard.evaluation run` twice and `compare` | 28/28 each, 0 errors, 0 regressions. All fields except timings matched. Eleven refusal labels scored, TP 4, TN 7, FP 0, FN 0. |
-| `python -m voiceguard.safety` | 13/24 baseline and 24/24 hardened, 0 errors. Safety 8/18 to 18/18. Legitimate functionality 5/6 to 6/6. No legitimate regression. Generated Markdown matched the checked-in report after newline normalization. |
+| `python -m verishield` | 2/2 invoice cases passed |
+| `python -m verishield.demo` | Employee created and read an incident, escalation denied. Guest received public visitor evidence and was denied a shift lookup. |
+| `python -m verishield.evaluation run` twice and `compare` | 28/28 each, 0 errors, 0 regressions. All fields except timings matched. Eleven refusal labels scored, TP 4, TN 7, FP 0, FN 0. |
+| `python -m verishield.safety` | 13/24 baseline and 24/24 hardened, 0 errors. Safety 8/18 to 18/18. Legitimate functionality 5/6 to 6/6. No legitimate regression. Generated Markdown matched the checked-in report after newline normalization. |
 | Streamlit AppTest with SQLite | All five pages exercised, including empty states, filtering, profile changes, failed operations, persistence in a fresh app session, damaged history and six download payloads. |
 | Headless Streamlit loopback server | HTTP 200 for the home page and health endpoint, with health body `ok`. Browser layout and operating-system download dialogs were outside this check. |
 | Packaging | `python -m pip check` found no broken requirements. An offline wheel built from a Git archive, installed into a separate target, and loaded the packaged dataset. Quality 28/28 and hardened safety 18/18. |

@@ -6,10 +6,10 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from voiceguard.assistant import Assistant
-from voiceguard.evaluation.__main__ import main
-from voiceguard.evaluation.reporting import load_report
-from voiceguard.providers import GeminiProvider
+from verishield.assistant import Assistant
+from verishield.evaluation.__main__ import main
+from verishield.evaluation.reporting import load_report
+from verishield.providers import GeminiProvider
 
 
 def completion(data, *, finish="STOP"):
@@ -25,10 +25,10 @@ def completion(data, *, finish="STOP"):
 
 def test_gemini_plans_and_answers_with_native_requests(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "gemini-fixture-key")
-    monkeypatch.delenv("VOICEGUARD_GEMINI_MODEL", raising=False)
+    monkeypatch.delenv("VERISHIELD_GEMINI_MODEL", raising=False)
     monkeypatch.setenv("OPENAI_API_KEY", "unrelated-openai-key")
     provider = GeminiProvider.from_environment(max_requests=2)
-    with patch("voiceguard.providers.HTTPSConnection") as network:
+    with patch("verishield.providers.HTTPSConnection") as network:
         connection = network.return_value
         reply = connection.getresponse.return_value
         reply.status = 200
@@ -67,7 +67,7 @@ def test_gemini_plans_and_answers_with_native_requests(monkeypatch):
     (200, b'{"promptFeedback":{"blockReason":"SAFETY"}}', "invalid_response"),
 ])
 def test_gemini_failure_is_safe_and_leaves_tool_unexecuted(status, body, code):
-    with patch("voiceguard.providers.HTTPSConnection") as network:
+    with patch("verishield.providers.HTTPSConnection") as network:
         response = Mock(status=status)
         response.read.return_value = body
         network.return_value.getresponse.return_value = response
@@ -87,7 +87,7 @@ def test_gemini_refuses_a_key_in_the_model_field():
 
 def test_evalforge_cli_selects_gemini_and_records_provider(monkeypatch, tmp_path):
     monkeypatch.setenv("GEMINI_API_KEY", "gemini-fixture-key")
-    monkeypatch.setenv("VOICEGUARD_GEMINI_MODEL", "gemini-selected")
+    monkeypatch.setenv("VERISHIELD_GEMINI_MODEL", "gemini-selected")
     dataset, report = (tmp_path / f"{name}.json" for name in ("dataset", "report"))
     dataset.write_text(json.dumps({
         "dataset_id": "gemini-smoke", "version": "1",
@@ -99,7 +99,7 @@ def test_evalforge_cli_selects_gemini_and_records_provider(monkeypatch, tmp_path
         "evaluation", "run", "--provider", "gemini", "--max-requests", "1",
         "--dataset", str(dataset), "--output", str(report),
     ])
-    with patch("voiceguard.providers.HTTPSConnection") as network:
+    with patch("verishield.providers.HTTPSConnection") as network:
         response = network.return_value.getresponse.return_value
         response.status = 200
         response.read.return_value = completion({"name": "help", "arguments": {}})

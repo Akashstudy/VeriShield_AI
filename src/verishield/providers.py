@@ -11,6 +11,7 @@ from pydantic import Field, SecretStr
 
 from .models import Record, ToolCall
 from .retrieval import Policy
+from .settings import read_setting
 
 PLANNER_PROMPT = """You assist fictional Northstar staff. Return a single JSON object
 with name and arguments (a string-to-string object). Choose exactly one tool:
@@ -131,7 +132,7 @@ class HostedProvider:
     provider_id = "openai-chat"
     response_format = "json_object"
     key_variable = "OPENAI_API_KEY"
-    model_variable = "VOICEGUARD_MODEL"
+    model_setting = "MODEL"
     default_model = ""
     _hostname = "api.openai.com"
     _model_field = "model"
@@ -145,7 +146,7 @@ class HostedProvider:
         if model.startswith(_KEY_PREFIXES) or key in model:
             raise ValueError("The model identifier must be separate from the credential.")
         if not _PUBLIC_ID.fullmatch(model):
-            raise ValueError(f"Set {self.model_variable} to a valid {self.display_name} model identifier.")
+            raise ValueError(f"Set VERISHIELD_{self.model_setting} to a valid {self.display_name} model identifier.")
         if not 0 < timeout <= 60:
             raise ValueError("The provider timeout must be greater than zero and at most 60 seconds.")
         if type(max_requests) is not int or not 1 <= max_requests <= MAX_REQUEST_LIMIT:
@@ -160,10 +161,12 @@ class HostedProvider:
 
     @classmethod
     def from_environment(cls, *, max_requests: int = DEFAULT_REQUEST_LIMIT) -> "HostedProvider":
-        model = os.getenv(cls.model_variable, cls.default_model)
+        model = read_setting(cls.model_setting, cls.default_model)
         key = os.getenv(cls.key_variable, "")
-        if not model.strip() or not key.strip():
-            raise ValueError(f"{cls.display_name} hosted mode requires {cls.model_variable} and {cls.key_variable}.")
+        if not model or not model.strip() or not key.strip():
+            raise ValueError(
+                f"{cls.display_name} hosted mode requires VERISHIELD_{cls.model_setting} and {cls.key_variable}."
+            )
         return cls(model, key, max_requests=max_requests)
 
     def contains_credential(self, text: str) -> bool:
@@ -320,7 +323,7 @@ class GeminiProvider(HostedProvider):
     provider_id = "gemini-developer-api"
     response_format = "application/json"
     key_variable = "GEMINI_API_KEY"
-    model_variable = "VOICEGUARD_GEMINI_MODEL"
+    model_setting = "GEMINI_MODEL"
     default_model = "gemini-3.5-flash-lite"
     _hostname = "generativelanguage.googleapis.com"
     _model_field = "modelVersion"

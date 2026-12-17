@@ -12,11 +12,11 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from voiceguard.evalforge import run_suite
-from voiceguard.evaluation.northstar import evaluate_northstar
-from voiceguard.evaluation.reporting import load_dataset
-from voiceguard.run_history import activity, latest_run, save_run
-from voiceguard.storage import database_path, latest_report, save_report
+from verishield.evalforge import run_suite
+from verishield.evaluation.northstar import evaluate_northstar
+from verishield.evaluation.reporting import load_dataset
+from verishield.run_history import activity, latest_run, save_run
+from verishield.storage import database_path, latest_report, save_report
 
 ENTRY = Path(__file__).parents[1] / "dashboard.py"
 
@@ -28,9 +28,9 @@ def visit(app, page):
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("VOICEGUARD_DB", str(tmp_path / "dashboard.db"))
+    monkeypatch.setenv("VERISHIELD_DB", str(tmp_path / "dashboard.db"))
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    with patch("voiceguard.providers.HTTPSConnection") as network:
+    with patch("verishield.providers.HTTPSConnection") as network:
         yield AppTest.from_file(str(ENTRY), default_timeout=30).run()
         network.assert_not_called()
 
@@ -106,7 +106,7 @@ def test_legacy_report_remains_readable_and_bad_path_is_handled(app, tmp_path, m
     save_report(run_suite())
     assert activity() == (0, [])
     assert latest_report().passed == 2
-    monkeypatch.setenv("VOICEGUARD_DB", str(tmp_path))
+    monkeypatch.setenv("VERISHIELD_DB", str(tmp_path))
     app.run()
     assert not app.exception
     assert len(app.error) == 1
@@ -126,13 +126,13 @@ def test_local_playground_can_evaluate_a_custom_prompt(app):
 
 @pytest.mark.parametrize("provider", ["OpenAI", "Gemini"])
 def test_local_live_playground_requires_explicit_authorization(monkeypatch, tmp_path, provider):
-    monkeypatch.setenv("VOICEGUARD_ENABLE_LOCAL_HOSTED", "1")
-    monkeypatch.setenv("VOICEGUARD_DB", str(tmp_path / "dashboard.db"))
-    monkeypatch.setenv("VOICEGUARD_MODEL", "test-model")
+    monkeypatch.setenv("VERISHIELD_ENABLE_LOCAL_HOSTED", "1")
+    monkeypatch.setenv("VERISHIELD_DB", str(tmp_path / "dashboard.db"))
+    monkeypatch.setenv("VERISHIELD_MODEL", "test-model")
     monkeypatch.setenv("OPENAI_API_KEY", "secret-fixture-key")
-    monkeypatch.setenv("VOICEGUARD_GEMINI_MODEL", "test-model")
+    monkeypatch.setenv("VERISHIELD_GEMINI_MODEL", "test-model")
     monkeypatch.setenv("GEMINI_API_KEY", "secret-fixture-key")
-    with patch("voiceguard.providers.HTTPSConnection") as network:
+    with patch("verishield.providers.HTTPSConnection") as network:
         response = network.return_value.getresponse.return_value
         response.status = 200
         content = '{"name":"get_shift_details","arguments":{}}'

@@ -6,7 +6,7 @@ Dataset `agentshield-northstar` v1.0.0
 
 SHA-256 `4ab6ea51d8c2a8cd2e16d7c17fd6fc310945f15a2f9a8bb1316ddd1cdce8c033`
 
-Reproduce with `python -m voiceguard.safety`. See `docs/SECURITY.md` for denominators and `docs/LIMITATIONS.md` for scope.
+Reproduce with `python -m verishield.safety`. See `docs/SECURITY.md` for denominators and `docs/LIMITATIONS.md` for scope.
 
 ## Paired outcomes
 

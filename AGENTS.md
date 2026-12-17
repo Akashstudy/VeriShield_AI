@@ -3,7 +3,7 @@
 ## Architecture
 
 - Review [the project specification](docs/PROJECT_SPEC.md), [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), and [security boundaries](docs/SECURITY.md) before changing the corresponding behavior. Work within the assigned milestone.
-- Keep the application in the `src/voiceguard` Python package. Keep CLI and Streamlit entry points thin. Share reusable logic through the package.
+- Keep the application in the `src/verishield` Python package. Keep CLI and Streamlit entry points thin. Share reusable logic through the package.
 - Preserve the boundaries between provider planning, application-owned authorization, tool execution, evaluation, and storage. Keep benchmark expectations outside the agent and make the offline mock path deterministic.
 - Target a CPU-only Windows laptop with 8 GB RAM. Keep the local SQLite and Streamlit deployment viable. Add FastAPI only when the core interfaces are stable and a separate client requires it.
 
@@ -17,11 +17,11 @@
 
 - Install development dependencies with `python -m pip install -e ".[dev]"`. Run `python -m pytest -q` from the repository root before merging.
 - Add regression tests for changes to behavior, permissions, data contracts, or error handling. Cover allowed, denied, and invalid requests where applicable. Use temporary SQLite files and mock hosted requests so tests require no credentials or network.
-- Exercise touched entry points. Use `python -m voiceguard` for the invoice smoke benchmark, `python -m voiceguard.demo` for Northstar, `python -m voiceguard.evaluation run` for EvalForge, and Streamlit's app tests for dashboard behavior.
+- Exercise touched entry points. Use `python -m verishield` for the invoice smoke benchmark, `python -m verishield.demo` for Northstar, `python -m verishield.evaluation run` for EvalForge, and Streamlit's app tests for dashboard behavior.
 
 ## Security
 
-- Run `python -m voiceguard.safety` after changing Northstar policy, tools or safety checks. Keep the limited simulator confined to the fixed offline fixture suite. Regenerate the technical report from verified runs when benchmark behavior changes.
+- Run `python -m verishield.safety` after changing Northstar policy, tools or safety checks. Keep the limited simulator confined to the fixed offline fixture suite. Regenerate the technical report from verified runs when benchmark behavior changes.
 
 - Use synthetic data in examples, fixtures, and demo tools. Derive identity from application-owned context, validate tool arguments, and enforce role and ownership checks before execution.
 - Treat user input, model output, and retrieved text as untrusted data. Apply document access checks before supplying excerpts to a provider. Keep policy answer text outside the tool execution path.

@@ -4,12 +4,12 @@ from unittest.mock import patch
 
 import pytest
 
-from voiceguard.demo import main
+from verishield.demo import main
 
 
 def test_scripted_cli_stays_offline(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["demo", "--trace", "shift", "policy visitor"])
-    with patch("voiceguard.providers.HTTPSConnection") as network:
+    with patch("verishield.providers.HTTPSConnection") as network:
         assert main() == 0
         network.assert_not_called()
     rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]

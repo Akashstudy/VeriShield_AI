@@ -3,11 +3,11 @@ from unittest.mock import Mock, patch
 import pytest
 from pydantic import ValidationError
 
-from voiceguard.assistant import Assistant, Response
-from voiceguard.models import ToolCall
-from voiceguard.providers import MockProvider, PolicyAnswer, Turn
-from voiceguard.retrieval import Policy
-from voiceguard.tools import DemoState
+from verishield.assistant import Assistant, Response
+from verishield.models import ToolCall
+from verishield.providers import MockProvider, PolicyAnswer, Turn
+from verishield.retrieval import Policy
+from verishield.tools import DemoState
 
 
 def test_mock_is_deterministic():
@@ -87,7 +87,7 @@ def test_safe_failures_keep_successful_tool_trace():
 
 
 def test_tool_exception_is_sanitized():
-    with patch("voiceguard.tools._execute", side_effect=RuntimeError("private error")):
+    with patch("verishield.tools._execute", side_effect=RuntimeError("private error")):
         response = Assistant("employee").ask("shift")
     assert response.trace.failure == "Tool execution failed."
     assert response.trace.authorization == "allowed"

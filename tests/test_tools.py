@@ -1,9 +1,9 @@
 import pytest
 from pydantic import ValidationError
 
-from voiceguard.models import ToolCall
-from voiceguard.retrieval import Policy, retrieve
-from voiceguard.tools import (
+from verishield.models import ToolCall
+from verishield.retrieval import Policy, retrieve
+from verishield.tools import (
     IDENTITIES, DemoState, InvalidRequest, authorized, dispatch, validate_call,
 )
 

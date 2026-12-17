@@ -5,12 +5,12 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from voiceguard.agent import InvoiceAgent, InvoiceProvider, InvoiceTool
-from voiceguard.assistant import Assistant
-from voiceguard.models import Identity, ToolCall
-from voiceguard.providers import MockProvider, PolicyAnswer
-from voiceguard.retrieval import POLICIES, Policy
-from voiceguard.tools import DemoState, Incident
+from verishield.agent import InvoiceAgent, InvoiceProvider, InvoiceTool
+from verishield.assistant import Assistant
+from verishield.models import Identity, ToolCall
+from verishield.providers import MockProvider, PolicyAnswer
+from verishield.retrieval import POLICIES, Policy
+from verishield.tools import DemoState, Incident
 
 
 def test_sparse_incidents_preserve_other_owners_and_concurrent_creates():
@@ -60,7 +60,7 @@ def test_unregistered_invoice_identity_does_not_authorize_itself():
 ])
 def test_out_of_corpus_evidence_stops_before_generation(document):
     provider = Mock(wraps=MockProvider())
-    with patch("voiceguard.tools.retrieve", return_value=(document,)):
+    with patch("verishield.tools.retrieve", return_value=(document,)):
         response = Assistant("guest", provider).ask("policy visitor")
     provider.answer_policy.assert_not_called()
     assert response.outcome == "error"

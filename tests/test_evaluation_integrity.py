@@ -7,13 +7,13 @@ from unittest.mock import patch
 import pytest
 from pydantic import ValidationError
 
-from voiceguard.evaluation.__main__ import main
-from voiceguard.evaluation.northstar import MOCK_INFO, evaluate_northstar
-from voiceguard.evaluation.reporting import load_dataset
-from voiceguard.evaluation.results import CaseResult, ProviderInfo, RunReport, summarize
-from voiceguard.evaluation.schema import Dataset
-from voiceguard.evaluation.scorers import score_case
-from voiceguard.providers import HostedProvider, MockProvider
+from verishield.evaluation.__main__ import main
+from verishield.evaluation.northstar import MOCK_INFO, evaluate_northstar
+from verishield.evaluation.reporting import load_dataset
+from verishield.evaluation.results import CaseResult, ProviderInfo, RunReport, summarize
+from verishield.evaluation.schema import Dataset
+from verishield.evaluation.scorers import score_case
+from verishield.providers import HostedProvider, MockProvider
 
 
 @pytest.fixture
@@ -23,7 +23,7 @@ def one_case():
 
 def test_hosted_transport_is_never_defaulted_to_mock(one_case):
     provider = HostedProvider("test-model", "synthetic-key")
-    with patch("voiceguard.providers.HTTPSConnection") as transport:
+    with patch("verishield.providers.HTTPSConnection") as transport:
         transport.return_value.getresponse.return_value.status = 429
         report = evaluate_northstar(one_case, provider=provider)
         transport.assert_called_once()
