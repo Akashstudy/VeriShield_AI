@@ -1,11 +1,11 @@
-"""Public workbench with a fixed, cached synthetic workload."""
+"""Public workbench with bounded mock evaluations and cached bundled fixtures."""
 import logging
 from pathlib import Path
 
 import streamlit as st
 
 from .assistant import Assistant, Response
-from .dashboard import evaluations, reports, safety_lab, show_response
+from .dashboard import custom_playground, evaluations, reports, safety_lab, show_response
 from .evaluation.northstar import evaluate_northstar
 from .evaluation.reporting import load_dataset
 from .evaluation.results import RunReport
@@ -70,7 +70,10 @@ def main(threat_model: Path) -> None:
             st.markdown(threat_model.read_text(encoding="utf-8"))
             return
         if page == "AI Playground":
-            name = st.selectbox("Synthetic scenario", tuple(SCENARIOS))
+            name = st.selectbox("Synthetic scenario", (*SCENARIOS, "Custom prompt"))
+            if name == "Custom prompt":
+                custom_playground()
+                return
             for prompt, response in zip(SCENARIOS[name][1], _scenario(name), strict=True):
                 st.subheader(prompt)
                 show_response(response)

@@ -113,6 +113,17 @@ def test_legacy_report_remains_readable_and_bad_path_is_handled(app, tmp_path, m
     assert str(tmp_path) not in app.error[0].value
 
 
+def test_local_playground_can_evaluate_a_custom_prompt(app):
+    visit(app, "AI Playground")
+    next(widget for widget in app.radio if widget.label == "Playground mode").set_value("Custom evaluation").run()
+    app.text_area[0].set_value("policy visitor")
+    app.button[0].click().run()
+    assert not app.exception and not app.error
+    assert any("Evaluation result · Passed" in item.value for item in app.markdown)
+    assert any("VIS-01" in item.value for item in app.text)
+    assert latest_run("evaluation") is None
+
+
 def test_playground_profile_change_discards_records_and_context(app):
     visit(app, "AI Playground")
     app.selectbox[0].set_value("employee").run()

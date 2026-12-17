@@ -15,7 +15,7 @@ flowchart LR
     Local[Local dashboard.py] --> SQLite[(Local SQLite history)]
 ```
 
-The public entry point shares presentation code with the local workbench. It caches validated benchmark results in memory. The local dashboard accepts operator input and persists runs separately. [Deployment guide](DEPLOYMENT.md)
+The public entry point shares presentation code with the local workbench. It caches validated bundled benchmark results in memory. Both entry points can send a custom prompt to EvalForge as a one-case dataset. Each submission creates a fresh Northstar mock session, and the latest result stays in the visitor's session. The local dashboard persists bundled benchmark runs separately. [Deployment guide](DEPLOYMENT.md)
 
 ## Stage 5 dashboard
 

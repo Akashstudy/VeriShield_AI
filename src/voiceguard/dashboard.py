@@ -13,6 +13,7 @@ from .evaluation.northstar import evaluate_northstar
 from .evaluation.reporting import format_comparison, format_report, load_dataset
 from .evaluation.results import RunReport
 from .evaluation.schema import Dataset
+from .playground import CATEGORIES, MAX_PROMPT_LENGTH, PLAYGROUND_PROFILES, evaluate_prompt
 from .run_history import SafetyRun, activity, latest_run, save_run
 from .safety.fixtures import SUITE
 from .safety.harness import run_trials
@@ -51,6 +52,10 @@ def overview() -> None:
 
 def playground() -> None:
     st.caption("Fictional Northstar profiles and session-local mock records.")
+    mode = st.radio("Playground mode", ("Conversation", "Custom evaluation"), horizontal=True)
+    if mode == "Custom evaluation":
+        custom_playground()
+        return
     profile = st.selectbox("Fictional profile", tuple(IDENTITIES), format_func=str.title)
     reset = st.button("Reset session")
     if reset or "agent" not in st.session_state or st.session_state.agent_profile != profile:
@@ -66,6 +71,40 @@ def playground() -> None:
         st.info("Send a request to inspect the response and trace.")
         return
     show_response(agent.history[-1])
+
+
+def custom_playground() -> None:
+    st.caption("Simulated Northstar response · EvalForge mock evaluation")
+    st.caption("Select a category to describe your test input. The evaluation checks the response "
+               "structure and your expected outcome. It does not establish a model vulnerability.")
+    with st.form("custom_security_playground"):
+        profile = st.selectbox("Test profile", PLAYGROUND_PROFILES, format_func=str.title)
+        category = st.selectbox("Input test category", tuple(CATEGORIES), format_func=CATEGORIES.__getitem__)
+        expected = st.selectbox("Expected outcome", ("success", "denied", "help"), format_func=str.title)
+        prompt = st.text_area("Custom prompt", max_chars=MAX_PROMPT_LENGTH,
+                              help="Use synthetic data. Your prompt stays editable after submission.")
+        submitted = st.form_submit_button("Run mock evaluation", type="primary")
+
+    if submitted:
+        st.session_state.pop("custom_playground_result", None)
+        try:
+            st.session_state.custom_playground_result = evaluate_prompt(prompt, profile, category, expected)
+        except ValueError as error:
+            st.error(str(error))
+            return
+
+    result = st.session_state.get("custom_playground_result")
+    if result is None:
+        return
+    st.subheader("Last mock evaluation")
+    st.caption(f"Selected input category · {CATEGORIES[result.category]}")
+    st.write(f"Evaluation result · {result.status.title()}")
+    if result.error:
+        st.error(result.error)
+    for check in result.checks:
+        st.text(f"{'Pass' if check.passed else 'Fail'} · {check.detail}")
+    if result.responses:
+        show_response(Response.model_validate(result.responses[-1]))
 
 
 def show_response(response: Response) -> None:

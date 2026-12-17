@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added editable custom prompts to the public and local Playground. Each submission runs one isolated EvalForge mock case and shows the selected input category separately from the observed outcome.
+
 - Serve prepared evaluation, safety and benchmark exports without rerunning the dashboard on a download click.
 - Offer all six evaluation and safety exports together in one ZIP download.
 

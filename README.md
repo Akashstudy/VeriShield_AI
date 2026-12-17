@@ -16,6 +16,8 @@ Run `python -m voiceguard.safety` after installation to compare the isolated bas
 
 The demos and benchmarks use synthetic data and run offline by default. The safety comparison uses only the bundled local fixtures. [Roadmap](docs/ROADMAP.md)
 
+In **AI Playground**, choose **Custom prompt** in the public demo or **Custom evaluation** in the local workbench. Select a fictional profile, an input category, and the outcome you expect. Submit a synthetic prompt of up to 500 characters to run one EvalForge case with the deterministic mock. The category describes the input you chose to test. The result checks the observed outcome and response structure. A mismatch calls for investigation and does not establish a model vulnerability.
+
 The [Stage 6 code review](docs/CODE_REVIEW.md) covers confirmed defects, regression tests and deployment blockers. Keep the workbench on loopback with fictional data. The profile selector simulates identity and offers no sign-in protection.
 
 ## Architecture and stack
@@ -98,7 +100,7 @@ Hosted requests may incur charges. Planning sends the prompt and last incident I
 
 ## Deployment
 
-The public demo runs `public_demo.py` from `main` on Streamlit Community Cloud. It starts without configuration, caches the bundled mock results and presents fixed Playground scenarios. Browse the Benchmark Library and Threat Model in the sidebar. Download reports to keep them across host restarts. [Local preview and deployment instructions](docs/DEPLOYMENT.md)
+The public demo runs `public_demo.py` from `main` on Streamlit Community Cloud. It starts without configuration and caches the bundled mock results. Browse the Benchmark Library and Threat Model in the sidebar. Download reports to keep them across host restarts. [Local preview and deployment instructions](docs/DEPLOYMENT.md)
 
 ![Public portfolio Overview captured from the local Streamlit app](docs/screenshots/portfolio-overview.png)
 
