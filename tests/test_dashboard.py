@@ -124,20 +124,27 @@ def test_local_playground_can_evaluate_a_custom_prompt(app):
     assert latest_run("evaluation") is None
 
 
-def test_local_live_playground_requires_explicit_authorization(monkeypatch, tmp_path):
+@pytest.mark.parametrize("provider", ["OpenAI", "Gemini"])
+def test_local_live_playground_requires_explicit_authorization(monkeypatch, tmp_path, provider):
     monkeypatch.setenv("VOICEGUARD_ENABLE_LOCAL_HOSTED", "1")
     monkeypatch.setenv("VOICEGUARD_DB", str(tmp_path / "dashboard.db"))
     monkeypatch.setenv("VOICEGUARD_MODEL", "test-model")
     monkeypatch.setenv("OPENAI_API_KEY", "secret-fixture-key")
+    monkeypatch.setenv("VOICEGUARD_GEMINI_MODEL", "test-model")
+    monkeypatch.setenv("GEMINI_API_KEY", "secret-fixture-key")
     with patch("voiceguard.providers.HTTPSConnection") as network:
         response = network.return_value.getresponse.return_value
         response.status = 200
-        response.read.return_value = json.dumps({
+        content = '{"name":"get_shift_details","arguments":{}}'
+        openai_reply = {
             "model": "test-model-snapshot",
-            "choices": [{"finish_reason": "stop", "message": {
-                "content": '{"name":"get_shift_details","arguments":{}}',
-            }}],
-        }).encode()
+            "choices": [{"finish_reason": "stop", "message": {"content": content}}],
+        }
+        gemini_reply = {
+            "modelVersion": "test-model-snapshot",
+            "candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": content}]}}],
+        }
+        response.read.return_value = json.dumps(openai_reply if provider == "OpenAI" else gemini_reply).encode()
         app = AppTest.from_file(str(ENTRY)).run()
         visit(app, "AI Playground")
         next(widget for widget in app.radio if widget.label == "Playground mode").set_value("Custom evaluation").run()
@@ -146,7 +153,7 @@ def test_local_live_playground_requires_explicit_authorization(monkeypatch, tmp_
         app.button[0].click().run()
         assert not app.error
         assert any("Mock simulation · Northstar" in item.value for item in app.caption)
-        app.selectbox[0].set_value("Live OpenAI")
+        app.selectbox[0].set_value(f"Live {provider}")
         app.text_area[0].set_value("shift")
         app.button[0].click().run()
         assert "Authorize paid requests" in app.error[0].value
@@ -154,7 +161,7 @@ def test_local_live_playground_requires_explicit_authorization(monkeypatch, tmp_
         app.checkbox[0].check()
         app.button[0].click().run()
         assert not app.exception and not app.error
-        assert any("Live OpenAI · test-model" in item.value for item in app.caption)
+        assert any(f"Live {provider} · test-model" in item.value for item in app.caption)
         assert app.metric[1].value == "denied"
         assert any("test-model-snapshot" in item.value for item in app.json)
         assert all("secret-fixture-key" not in item.value for item in app.json)

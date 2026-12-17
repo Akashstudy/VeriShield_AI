@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added an opt-in Google AI Studio Gemini adapter for the local CLI and Playground, with the existing request budgets and offline tests.
+
 - Added opt-in live OpenAI evaluations to the local Playground and bounded API attempts on the hosted CLI paths. Live observations include sanitized request metadata and distinguish provider failures from evaluation mismatches.
 
 - Added editable custom prompts to the public and local Playground. Each submission runs one isolated EvalForge mock case and shows the selected input category separately from the observed outcome.

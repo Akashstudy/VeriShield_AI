@@ -5,7 +5,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from ..providers import DEFAULT_REQUEST_LIMIT, HostedProvider
+from ..providers import DEFAULT_REQUEST_LIMIT, HOSTED_PROVIDERS
 from ..tools import IDENTITIES
 from .northstar import evaluate_northstar
 from .reporting import compare, format_comparison, format_report, load_dataset, load_report, save_report
@@ -18,7 +18,8 @@ def _run_command(args: argparse.Namespace) -> int:
     if args.dataset and args.output.resolve() == args.dataset.resolve():
         raise ValueError("The output report must use a different path from the dataset.")
 
-    provider = HostedProvider.from_environment(max_requests=args.max_requests) if args.hosted else None
+    provider_type = HOSTED_PROVIDERS.get(args.provider)
+    provider = provider_type.from_environment(max_requests=args.max_requests) if provider_type else None
     report = evaluate_northstar(dataset, provider=provider)
     save_report(args.output, report)
     print(format_report(report))
@@ -32,7 +33,11 @@ def main() -> int:
     benchmark = commands.add_parser("run", help="evaluate the agent and save a JSON report")
     benchmark.add_argument("--dataset", type=Path, help="override the bundled Northstar dataset")
     benchmark.add_argument("--output", type=Path, default=Path("var/evalforge-report.json"))
-    benchmark.add_argument("--hosted", action="store_true", help="opt in to billable OpenAI requests")
+    providers = benchmark.add_mutually_exclusive_group()
+    providers.add_argument("--hosted", dest="provider", action="store_const", const="openai",
+                           help="opt in to live OpenAI calls")
+    providers.add_argument("--provider", choices=("mock", *HOSTED_PROVIDERS), default="mock",
+                           help="choose the mock or explicitly opt in to a live provider")
     benchmark.add_argument("--max-requests", type=int, default=DEFAULT_REQUEST_LIMIT,
                            help="total API attempts for a hosted run, including retries")
     comparison = commands.add_parser("compare", help="compare two compatible JSON reports")

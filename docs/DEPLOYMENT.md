@@ -27,6 +27,7 @@ Open the local URL printed by Streamlit. Check Overview, the canned Playground s
 | --- | --- | --- |
 | `VOICEGUARD_DB` | Unused | Optional SQLite path. Defaults to `var/voiceguard.sqlite3`. Back up the file before an upgrade. |
 | `VOICEGUARD_MODEL`, `OPENAI_API_KEY` | Unused. Leave secrets empty. | Optional local live CLI and Playground. Set credentials through a secret manager. |
+| `VOICEGUARD_GEMINI_MODEL`, `GEMINI_API_KEY` | Unused. Leave secrets empty. | Optional local Gemini provider. See the [Gemini setup](EVALUATION.md#run-locally-with-gemini). |
 | `VOICEGUARD_ENABLE_LOCAL_HOSTED` | Unused | Set to `1` only for a local or access-controlled workbench. The Playground requires consent before live requests. |
 | Streamlit configuration | Checked-in theme, headless launch, usage reporting disabled, CORS and XSRF protections enabled | Same settings. Use the loopback address for the interactive local workbench. |
 

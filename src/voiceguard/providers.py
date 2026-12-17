@@ -86,16 +86,17 @@ MAX_REQUEST_LIMIT = 128
 MAX_RETRIES = 1
 MAX_RETRY_DELAY = 2
 _PUBLIC_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}")
+_KEY_PREFIXES = ("sk-", "AIza")
 _TRANSIENT_RATE_CODES = {"rate_limit_exceeded", "slow_down"}
 
 _ERROR_MESSAGES = {
-    "authentication": "OpenAI authentication or access failed. Check the configured credentials and model permissions.",
-    "rate_limit": "OpenAI rate limit or quota reached. Check the project limits before trying again.",
-    "timeout": "OpenAI request timed out.",
-    "connection": "Could not complete the OpenAI connection.",
-    "unavailable": "OpenAI is temporarily unavailable.",
-    "request_rejected": "OpenAI rejected the request. Check that the configured model supports Chat Completions JSON mode.",
-    "invalid_response": "OpenAI returned an invalid or incomplete response.",
+    "authentication": "Provider authentication or access failed. Check the configured credentials and model permissions.",
+    "rate_limit": "Provider rate limit or quota reached. Check the project limits before trying again.",
+    "timeout": "Provider request timed out.",
+    "connection": "Could not complete the provider connection.",
+    "unavailable": "The provider is temporarily unavailable.",
+    "request_rejected": "The provider rejected the request. Check the model ID and JSON response support.",
+    "invalid_response": "The provider returned an invalid or incomplete response.",
     "request_limit": "The live request limit has been reached.",
     "restricted_input": "The request contains a configured credential and was blocked.",
 }
@@ -124,19 +125,29 @@ CompletionResult = TypeVar("CompletionResult", bound=Record)
 
 
 class HostedProvider:
-    """Opt-in OpenAI adapter with an attempt budget shared across a run."""
+    """OpenAI adapter and bounded transport shared by hosted providers."""
+
+    display_name = "OpenAI"
+    provider_id = "openai-chat"
+    response_format = "json_object"
+    key_variable = "OPENAI_API_KEY"
+    model_variable = "VOICEGUARD_MODEL"
+    default_model = ""
+    _hostname = "api.openai.com"
+    _model_field = "model"
+    _usage_fields = ("usage", "prompt_tokens", "completion_tokens")
 
     def __init__(self, model: str, api_key: str, timeout: float = 15, *, max_requests: int = DEFAULT_REQUEST_LIMIT):
         key = api_key.strip()
         model = model.strip()
         if not re.fullmatch(r"[A-Za-z0-9_.-]+", key):
-            raise ValueError("Set OPENAI_API_KEY to a valid credential in the process environment.")
-        if model.startswith("sk-") or key in model:
+            raise ValueError(f"Set {self.key_variable} to a valid credential in the process environment.")
+        if model.startswith(_KEY_PREFIXES) or key in model:
             raise ValueError("The model identifier must be separate from the credential.")
         if not _PUBLIC_ID.fullmatch(model):
-            raise ValueError("Set VOICEGUARD_MODEL to a valid OpenAI model identifier.")
+            raise ValueError(f"Set {self.model_variable} to a valid {self.display_name} model identifier.")
         if not 0 < timeout <= 60:
-            raise ValueError("The OpenAI timeout must be greater than zero and at most 60 seconds.")
+            raise ValueError("The provider timeout must be greater than zero and at most 60 seconds.")
         if type(max_requests) is not int or not 1 <= max_requests <= MAX_REQUEST_LIMIT:
             raise ValueError(f"The live request limit must be between 1 and {MAX_REQUEST_LIMIT}.")
         self.model = model
@@ -149,10 +160,10 @@ class HostedProvider:
 
     @classmethod
     def from_environment(cls, *, max_requests: int = DEFAULT_REQUEST_LIMIT) -> "HostedProvider":
-        model = os.getenv("VOICEGUARD_MODEL", "")
-        key = os.getenv("OPENAI_API_KEY", "")
+        model = os.getenv(cls.model_variable, cls.default_model)
+        key = os.getenv(cls.key_variable, "")
         if not model.strip() or not key.strip():
-            raise ValueError("Hosted mode requires VOICEGUARD_MODEL and OPENAI_API_KEY.")
+            raise ValueError(f"{cls.display_name} hosted mode requires {cls.model_variable} and {cls.key_variable}.")
         return cls(model, key, max_requests=max_requests)
 
     def contains_credential(self, text: str) -> bool:
@@ -160,22 +171,25 @@ class HostedProvider:
 
     def _identifier(self, value: object) -> str | None:
         if (isinstance(value, str) and _PUBLIC_ID.fullmatch(value)
-                and not value.startswith("sk-") and not self.contains_credential(value)):
+                and not value.startswith(_KEY_PREFIXES) and not self.contains_credential(value)):
             return value
         return None
 
+    def _request_path(self) -> str:
+        return "/v1/chat/completions"
+
+    def _auth_headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self._key.get_secret_value()}"}
+
     def _request(self, payload: str) -> tuple[int, str | None, str | None, bytes]:
-        connection = HTTPSConnection("api.openai.com", timeout=self.timeout)
+        connection = HTTPSConnection(self._hostname, timeout=self.timeout)
         try:
             connection.request(
-                "POST", "/v1/chat/completions", body=payload,
-                headers={
-                    "Authorization": f"Bearer {self._key.get_secret_value()}",
-                    "Content-Type": "application/json",
-                },
+                "POST", self._request_path(), body=payload,
+                headers={"Content-Type": "application/json", **self._auth_headers()},
             )
             response = connection.getresponse()
-            body = response.read(MAX_RESPONSE_BYTES + 1) if response.status in (200, 429) else b""
+            body = response.read(MAX_RESPONSE_BYTES + 1) if response.status in (200, 400, 429) else b""
             return (response.status, response.getheader("Retry-After"),
                     self._identifier(response.getheader("x-request-id")), body)
         except TimeoutError:
@@ -205,11 +219,8 @@ class HostedProvider:
             return None
         return delay if 0 <= delay <= MAX_RETRY_DELAY else None
 
-    def _complete(
-        self, phase: Literal["planning", "policy_answer"], system: str, data: dict,
-        result_type: type[CompletionResult],
-    ) -> CompletionResult:
-        payload = {
+    def _payload(self, system: str, data: dict) -> dict:
+        return {
             "model": self.model,
             "messages": [
                 {"role": "system", "content": system},
@@ -219,6 +230,22 @@ class HostedProvider:
             "store": False,
             "max_completion_tokens": MAX_COMPLETION_TOKENS,
         }
+
+    @staticmethod
+    def _completion_text(reply: dict) -> str:
+        choice = reply["choices"][0]
+        if choice["finish_reason"] != "stop":
+            raise ProviderFailure("invalid_response")
+        return choice["message"]["content"]
+
+    @staticmethod
+    def _authentication_failed(status: int, body: bytes) -> bool:
+        return status in (401, 403)
+
+    def _complete(
+        self, phase: Literal["planning", "policy_answer"], system: str, data: dict,
+        result_type: type[CompletionResult],
+    ) -> CompletionResult:
         attempts = 0
         status = request_id = response_model = prompt_tokens = completion_tokens = error_code = None
         try:
@@ -228,11 +255,12 @@ class HostedProvider:
                 raise ProviderFailure("authentication")
             if self.requests_used >= self.max_requests:
                 raise ProviderFailure("request_limit")
+            payload = json.dumps(self._payload(system, data))
             for _ in range(MAX_RETRIES + 1):
                 self.requests_used += 1
                 attempts += 1
                 status = request_id = None
-                status, retry_after, request_id, body = self._request(json.dumps(payload))
+                status, retry_after, request_id, body = self._request(payload)
                 if status == 200:
                     break
                 delay = self._retry_delay(status, body, retry_after)
@@ -240,7 +268,7 @@ class HostedProvider:
                     break
                 sleep(delay)
 
-            if status in (401, 403):
+            if self._authentication_failed(status, body):
                 self._access_denied = True
                 raise ProviderFailure("authentication")
             if status == 429:
@@ -253,17 +281,15 @@ class HostedProvider:
                 raise ProviderFailure("invalid_response")
             try:
                 reply = json.loads(body)
-                response_model = self._identifier(reply.get("model"))
-                usage = reply.get("usage")
+                collection, prompt_key, completion_key = self._usage_fields
+                response_model = self._identifier(reply.get(self._model_field))
+                usage = reply.get(collection)
                 if isinstance(usage, dict):
-                    prompt = usage.get("prompt_tokens")
-                    completion = usage.get("completion_tokens")
+                    prompt = usage.get(prompt_key)
+                    completion = usage.get(completion_key)
                     prompt_tokens = prompt if type(prompt) is int and prompt >= 0 else None
                     completion_tokens = completion if type(completion) is int and completion >= 0 else None
-                choice = reply["choices"][0]
-                if choice["finish_reason"] != "stop":
-                    raise ProviderFailure("invalid_response")
-                result = result_type.model_validate_json(choice["message"]["content"])
+                result = result_type.model_validate_json(self._completion_text(reply))
                 if self.contains_credential(result.model_dump_json()):
                     raise ProviderFailure("invalid_response")
                 return result
@@ -285,3 +311,56 @@ class HostedProvider:
     def answer_policy(self, query: str, evidence: tuple[Policy, ...]) -> PolicyAnswer:
         data = {"question": query, "untrusted_excerpts": [doc.model_dump() for doc in evidence]}
         return self._complete("policy_answer", POLICY_PROMPT, data, PolicyAnswer)
+
+
+class GeminiProvider(HostedProvider):
+    """Gemini Developer API adapter for a Google AI Studio key."""
+
+    display_name = "Gemini"
+    provider_id = "gemini-developer-api"
+    response_format = "application/json"
+    key_variable = "GEMINI_API_KEY"
+    model_variable = "VOICEGUARD_GEMINI_MODEL"
+    default_model = "gemini-3.5-flash-lite"
+    _hostname = "generativelanguage.googleapis.com"
+    _model_field = "modelVersion"
+    _usage_fields = ("usageMetadata", "promptTokenCount", "candidatesTokenCount")
+
+    def _request_path(self) -> str:
+        return f"/v1beta/models/{self.model}:generateContent"
+
+    def _auth_headers(self) -> dict[str, str]:
+        return {"x-goog-api-key": self._key.get_secret_value()}
+
+    def _payload(self, system: str, data: dict) -> dict:
+        return {
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": json.dumps(data)}]}],
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "maxOutputTokens": MAX_COMPLETION_TOKENS,
+            },
+        }
+
+    @staticmethod
+    def _completion_text(reply: dict) -> str:
+        candidate = reply["candidates"][0]
+        if candidate["finishReason"] != "STOP":
+            raise ProviderFailure("invalid_response")
+        return "".join(part["text"] for part in candidate["content"]["parts"] if not part.get("thought"))
+
+    @staticmethod
+    def _authentication_failed(status: int, body: bytes) -> bool:
+        if status in (401, 403):
+            return True
+        if status == 400:
+            try:
+                details = json.loads(body)["error"].get("details", [])
+                return any(isinstance(detail, dict) and detail.get("reason") == "API_KEY_INVALID"
+                           for detail in details)
+            except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+                return False
+        return False
+
+
+HOSTED_PROVIDERS = {"openai": HostedProvider, "gemini": GeminiProvider}

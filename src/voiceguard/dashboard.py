@@ -15,7 +15,7 @@ from .evaluation.reporting import format_comparison, format_report, load_dataset
 from .evaluation.results import RunReport
 from .evaluation.schema import Dataset
 from .playground import CATEGORIES, MAX_PROMPT_LENGTH, PLAYGROUND_PROFILES, evaluate_prompt
-from .providers import HostedProvider
+from .providers import HOSTED_PROVIDERS
 from .run_history import SafetyRun, activity, latest_run, save_run
 from .safety.fixtures import SUITE
 from .safety.harness import run_trials
@@ -80,12 +80,15 @@ def custom_playground(*, allow_hosted: bool = False) -> None:
     st.caption("Select a category to describe your test input. The evaluation checks the response "
                "structure and your expected outcome. It does not establish a model vulnerability.")
     with st.form("custom_security_playground"):
-        live = False
+        provider_type = None
         consent = False
         if allow_hosted:
-            live = st.selectbox("Provider", ("Mock simulation", "Live OpenAI")) == "Live OpenAI"
-            consent = st.checkbox("I authorize paid OpenAI requests for live submissions in this session.")
-            st.caption("Live mode sends synthetic test data to OpenAI and allows up to 12 API attempts per session.")
+            choices = {f"Live {provider.display_name}": provider for provider in HOSTED_PROVIDERS.values()}
+            selection = st.selectbox("Provider", ("Mock simulation", *choices))
+            provider_type = choices.get(selection)
+            consent = st.checkbox("I authorize potentially billable requests for live submissions in this session.")
+            st.caption("Live mode sends synthetic test data to your selected provider. "
+                       "Each provider allows up to 12 API attempts per session.")
         else:
             st.caption("Simulated Northstar response · EvalForge mock evaluation")
         profile = st.selectbox("Test profile", PLAYGROUND_PROFILES, format_func=str.title)
@@ -97,17 +100,19 @@ def custom_playground(*, allow_hosted: bool = False) -> None:
 
     if submitted:
         st.session_state.pop("custom_playground_result", None)
-        if live and not consent:
+        if provider_type is not None and not consent:
             st.error("Authorize paid requests before running a live evaluation.")
             return
         try:
             provider = None
-            if live:
-                if "custom_hosted_provider" not in st.session_state:
-                    st.session_state.custom_hosted_provider = HostedProvider.from_environment(max_requests=12)
-                provider = st.session_state.custom_hosted_provider
+            if provider_type is not None:
+                providers = st.session_state.setdefault("custom_hosted_providers", {})
+                if provider_type.provider_id not in providers:
+                    providers[provider_type.provider_id] = provider_type.from_environment(max_requests=12)
+                provider = providers[provider_type.provider_id]
             result = evaluate_prompt(prompt, profile, category, expected, provider=provider)
-            label = f"Live OpenAI · {provider.model}" if provider is not None else "Mock simulation · Northstar"
+            label = (f"Live {provider.display_name} · {provider.model}"
+                     if provider is not None else "Mock simulation · Northstar")
             st.session_state.custom_playground_result = (label, result)
         except ValueError as error:
             st.error(str(error))

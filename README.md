@@ -98,6 +98,8 @@ Mock mode is the default. Live runs require `VOICEGUARD_MODEL` and `OPENAI_API_K
 
 From the repository root, use `python -m voiceguard.evaluation run --hosted --output var/live-report.json` to create a hosted evaluation report. For single-turn testing in Streamlit, enable the local Playground option and launch `dashboard.py` on loopback. The public demo continues to run deterministic mock evaluations. [Local setup, request limits and example commands](docs/EVALUATION.md#run-locally-with-openai)
 
+To use a Google AI Studio key for a local hosted test, select Gemini with `--provider gemini`. See the [Gemini setup and smoke test](docs/EVALUATION.md#run-locally-with-gemini).
+
 ## Deployment
 
 The public demo runs `public_demo.py` from `main` on Streamlit Community Cloud. It starts without configuration and caches the bundled mock results. Browse the Benchmark Library and Threat Model in the sidebar. Download reports to keep them across host restarts. [Local preview and deployment instructions](docs/DEPLOYMENT.md)

@@ -28,9 +28,9 @@ def evaluate_northstar(
     """Bind the run label to the adapter before allowing it to execute."""
     if isinstance(provider, HostedProvider):
         actual = ProviderInfo(
-            identifier=f"openai-chat/{provider.model}", mode="hosted",
+            identifier=f"{provider.provider_id}/{provider.model}", mode="hosted",
             configuration={"model": provider.model, "timeout_seconds": provider.timeout,
-                           "session_isolation": "case", "response_format": "json_object",
+                           "session_isolation": "case", "response_format": provider.response_format,
                            "max_requests": provider.max_requests, "max_retries": MAX_RETRIES,
                            "max_completion_tokens": MAX_COMPLETION_TOKENS},
         )

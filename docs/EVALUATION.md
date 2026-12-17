@@ -63,10 +63,22 @@ $env:VOICEGUARD_ENABLE_LOCAL_HOSTED = '1'
 python -m streamlit run dashboard.py --server.address 127.0.0.1
 ```
 
-In **AI Playground**, select **Custom evaluation**, choose **Live OpenAI**, and authorize paid submissions using the checkbox. The public demo always uses the mock path. Use the CLI to export live evaluation reports.
+In **AI Playground**, select **Custom evaluation**, choose **Live OpenAI** or **Live Gemini**, and authorize potentially billable submissions using the checkbox. The public demo always uses the mock path. Use the CLI to export live evaluation reports.
 
 - The API adapter uses a fixed OpenAI HTTPS endpoint. Planning can send the request and current fictional incident reference. An authorized policy lookup can send up to two visible policy excerpts to a separate answer call.
-- The CLI defaults to 64 API attempts per run or session. `--max-requests` accepts 1 through 128. The local Playground allows 12 attempts per browser session. Planning, answer calls, and retries consume the same budget. The response token cap is 768 per API attempt and the default socket timeout is 15 seconds.
+- The CLI defaults to 64 API attempts per run or session. `--max-requests` accepts 1 through 128. The local Playground allows 12 attempts per provider per browser session. Planning, answer calls, and retries consume the same budget. The response token cap is 768 per API attempt and the default socket timeout is 15 seconds.
 - The adapter retries at most once for a recognized transient rate limit or HTTP 503. It waits at most two seconds and skips retries when the service asks for a longer delay. Authentication, quota, timeout, and malformed-response failures produce sanitized messages. Authentication failures stop further requests for the current provider instance. [OpenAI error codes](https://developers.openai.com/api/docs/guides/error-codes)
 - Live reports retain the validated model proposal or generated answer where permitted, alongside available request ID, returned model, token usage, status and attempt count. Unvalidated response bodies and credential headers stay outside reports. A hosted label describes the selected execution mode. The attempt metadata shows whether a particular turn reached the API.
 - The automated suite substitutes HTTP responses at the existing adapter boundary. Live service behavior and model compatibility require a separately authorized run.
+
+## Run locally with Gemini
+
+Create a Google AI Studio API key for a project with Free Tier access and check that the selected model is available on that tier. Keep billing disabled if you need a strictly free test. Use a secret manager to provide `GEMINI_API_KEY` to the local process. Use synthetic test data. [Google AI Studio keys](https://aistudio.google.com/apikey) · [Gemini pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite)
+
+```powershell
+$env:VOICEGUARD_GEMINI_MODEL = 'gemini-3.5-flash-lite'
+python -m voiceguard.demo --provider gemini --max-requests 2 --trace "policy visitor"
+python -m voiceguard.evaluation run --provider gemini --max-requests 64 --output var/gemini-report.json
+```
+
+The default Gemini model is `gemini-3.5-flash-lite`. The adapter uses the native Gemini Developer API and labels successful or failed evaluations with the Gemini provider and hosted mode. Google may reject requests when quota or access is unavailable. Gemini quota responses stop the current request without a retry. HTTP 503 can get one bounded retry. The two-attempt smoke command allows one planning request and, if retrieval succeeds, one policy answer request. A retry also consumes that budget. [Gemini GenerateContent API](https://ai.google.dev/api/generate-content)
