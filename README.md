@@ -114,8 +114,4 @@ The MVP uses a single local Streamlit process with synthetic records. Playground
 
 Results come from small synthetic suites and a deterministic mock. Groundedness checks use expected text and sources. The demo uses fictional profiles, and cached public reports reset when the process restarts. The optional live adapter has only simulated transport coverage. See [limitations](docs/LIMITATIONS.md) and the [roadmap](docs/ROADMAP.md) for future reporting, safety and evaluation work.
 
-## Development credit
-
-Akashstudy set the project requirements and directed development. OpenAI Codex implemented the code through Stage 5, performed the Stage 6 review and fixes, and prepared and verified the portfolio release candidate under Akashstudy's direction.
-
 [Project specification](docs/PROJECT_SPEC.md) · [Architecture](docs/ARCHITECTURE.md) · [Demo security](docs/SECURITY.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
