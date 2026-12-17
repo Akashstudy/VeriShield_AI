@@ -7,6 +7,11 @@
 - Preserve the boundaries between provider planning, application-owned authorization, tool execution, evaluation, and storage. Keep benchmark expectations outside the agent and make the offline mock path deterministic.
 - Target a CPU-only Windows laptop with 8 GB RAM. Keep the local SQLite and Streamlit deployment viable. Add FastAPI only when the core interfaces are stable and a separate client requires it.
 
+## User experience
+
+- Read and apply the [UX guidelines](docs/UX_GUIDELINES.md) before introducing or modifying user-facing functionality, including navigation, copy, inputs, reports, charts, downloads and execution-mode labels.
+- For affected workflows, use the acceptance criteria in the UX guidelines to plan verification. Record which desktop, mobile and accessibility checks were actually performed.
+
 ## Coding standards
 
 - Follow existing module conventions. Use clear names, type annotations on shared interfaces, and Pydantic models for data crossing application boundaries.
