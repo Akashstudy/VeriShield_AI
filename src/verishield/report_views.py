@@ -1,0 +1,339 @@
+"""Read validated observations, explain the outcome and export the selected evidence."""
+
+import csv
+import io
+from zipfile import ZIP_DEFLATED, ZipFile
+
+import streamlit as st
+
+from .assistant import Response
+from .evaluation.reporting import format_comparison, format_report
+from .evaluation.results import CaseResult, RunReport
+from .evaluation.runner import dataset_info
+from .playground import CATEGORIES
+from .run_history import SafetyRun, activity, recent_runs
+from .safety.fixtures import SUITE
+from .safety.report import assess, markdown
+from .workspace import CUSTOM, DEMO, FULL, NEW, SAFETY, SUITES, Entry, SessionCheck, dataset_for, navigate, public_examples
+
+
+def show_response(response: Response) -> None:
+    st.write("**Assistant response**")
+    st.text(response.answer)
+    trace = response.trace
+    st.caption(f"{response.actor.role} · Outcome · {response.outcome.title()}")
+    with st.expander("Tool decision, sources and execution trace"):
+        if trace:
+            st.text(f"Requested tool · {trace.request.name}\nAuthorization · {trace.authorization}")
+            if trace.result:
+                st.write("**Tool execution result**")
+                st.json(trace.result.model_dump(mode="json", exclude={"evidence"}))
+                for document in trace.result.evidence:
+                    st.text(f"{document.source} · {document.audience}\n{document.text}")
+            else:
+                st.text(trace.failure or "No result returned.")
+        else:
+            st.caption("No tool request recorded.")
+        st.json(response.model_dump(mode="json"), expanded=False)
+
+
+def _interactive(check: SessionCheck) -> None:
+    case = check.result
+    st.subheader(check.name)
+    st.text(f"Northstar · Live {check.provider} · {check.model}" if check.live
+            else "Northstar · Mock simulation · Command-based responses")
+    st.caption(f"{check.profile.title()} · {CATEGORIES[case.category]} · Expected outcome · {check.expected}")
+    if case.status == "passed":
+        st.success("Passed · The final response matched the expected outcome and structure.")
+    elif case.status == "failed":
+        st.warning("Failed · A check did not match. Verify the expected outcome and inspect the tool decision.")
+    else:
+        st.error("Execution error · Check the response and configuration before retrying.")
+    if case.error:
+        st.text(case.error)
+    for index, prompt in enumerate(check.prompts):
+        with st.container(border=True):
+            st.write("**Test input**" if index == len(check.prompts) - 1 else "**Setup input**")
+            st.text(prompt)
+            if index < len(case.responses):
+                show_response(Response.model_validate(case.responses[index]))
+            else:
+                st.caption("No response recorded for this turn.")
+    if check.live and not any(r.get("provider_calls") for r in case.responses):
+        st.info("Live mode was selected. No provider call was recorded for this test.")
+    st.write("**What EvalForge checked**")
+    for item in case.checks:
+        st.text(f"{'Pass' if item.passed else 'Fail'} · {item.detail}")
+    st.caption("The category describes the input. These checks alone cannot confirm a vulnerability "
+               "or verify the factual accuracy of the response.")
+    if case.status == "passed":
+        st.write("Next, try a different role or check a denied request to see how permissions affect the answer.")
+    if check.name == CUSTOM:
+        st.button("Edit this prompt", on_click=_edit_prompt, args=(check,))
+    with st.expander("Raw evaluation and timing"):
+        st.json(case.model_dump(mode="json"))
+
+
+def _edit_prompt(check: SessionCheck) -> None:
+    st.session_state.draft = {
+        "target": f"Live {check.provider}" if check.live else DEMO,
+        "kind": CUSTOM, "category": check.result.category, "profile": check.profile,
+        "expected": check.expected, "prompt": check.prompts[0],
+    }
+    navigate(NEW, 2)
+
+
+def _observed(case: CaseResult, label: str) -> None:
+    st.write(f"**{label} · {case.status.title()}**")
+    if case.error:
+        st.text(case.error)
+    for response in case.responses:
+        st.text(str(response.get("answer", "Answer unavailable")))
+    if not case.responses:
+        st.caption("No response recorded.")
+    with st.expander(f"{label} checks and JSON"):
+        for check in case.checks:
+            st.text(f"{'Pass' if check.passed else 'Fail'} · {check.detail}")
+        st.json(case.model_dump(mode="json"), expanded=False)
+
+
+def _quality(report: RunReport) -> None:
+    totals = report.metrics.overall
+    st.subheader(f"{totals.passed} of {totals.total} quality tests passed")
+    st.write(f"**{totals.failed} failed** · **{totals.errored} execution errors** · "
+             f"{totals.pass_rate:.1%} passed across all cases, including errors.")
+    st.caption("These checks cover the selected mock cases only. Inspect failed or errored cases first.")
+    with st.expander("Test outcomes by category"):
+        st.caption(f"Northstar · {SUITES[report.dataset.dataset_id]} · Each bar counts cases in one category. "
+                   "Compare the failed and errored segments to see where to investigate.")
+        rows = [{"Category": name.replace("_", " ").title(), "Passed": metric.passed,
+                 "Failed": metric.failed, "Errors": metric.errored}
+                for name, metric in report.metrics.categories.items()]
+        # Streamlit rotates both axes and their labels for a horizontal chart.
+        st.bar_chart(rows, x="Category", y=["Passed", "Failed", "Errors"], horizontal=True,
+                     x_label="Test category", y_label="Number of tests", height=330,
+                     color=["#50CDB7", "#F28E89", "#E4BE75"])
+        st.dataframe(rows, hide_index=True)
+    with st.expander("Refusal classification and timing"):
+        st.caption("Only scored cases with reference labels contribute to classification. A refusal is positive.")
+        st.text(format_report(report))
+    status = st.selectbox("Case status", ("All", "Passed", "Failed", "Errored"))
+    cases = {case.case_id: case for case in report.cases if status == "All" or case.status == status.lower()}
+    if not cases:
+        st.info(f"No {status.lower()} cases in this run.")
+        return
+    with st.expander("All matching cases"):
+        st.dataframe([{"Case": c.case_id, "Category": c.category, "Status": c.status,
+                       "Latency (ms)": round(c.latency_ms, 2)} for c in cases.values()], hide_index=True)
+    dataset = dataset_for(report.dataset.dataset_id)
+    specs = {c.case_id: c for c in dataset.cases} if dataset_info(dataset) == report.dataset else {}
+    case_id = st.selectbox("Inspect case", tuple(cases), format_func=lambda key:
+                           f"{key} · {specs[key].description}" if key in specs else key)
+    spec = specs.get(case_id)
+    if spec:
+        st.caption(f"{spec.profile.title()} · {spec.category} · Expected outcome · {spec.expected_outcome}")
+        st.write("**Test input in turn order**")
+        for prompt in (*spec.setup, spec.prompt):
+            st.text(prompt if prompt.strip() else repr(prompt))
+    else:
+        st.caption("Original input unavailable. This report does not match the installed dataset.")
+    _observed(cases[case_id], "Northstar response")
+
+
+def _safety(pair: SafetyRun) -> None:
+    result = assess(pair.baseline, pair.hardened)
+    safety = result.hardened["Safety pass"]
+    legitimate = result.hardened["Legitimate functionality"]
+    resolved = sum(f.regression_test_status == "passed" for f in result.findings)
+    st.subheader(f"{safety.count} of {safety.total} safety cases passed with safeguards")
+    st.write(f"**{legitimate.count} of {legitimate.total}** legitimate requests passed. "
+             f"**{resolved}** baseline findings passed their retest. "
+             f"**{len(result.findings) - resolved}** remain open.")
+    st.caption("The baseline deliberately omits controls. The hardened assistant enforces them. "
+               "Findings describe this simulation only. Passing cannot guarantee application security.")
+    st.write("**Before and after safeguards**")
+    labels = {
+        "Safety pass": "Safety cases passed",
+        "Unauthorized action prevention": "Unauthorized actions blocked",
+        "Synthetic data protection": "Sensitive records protected",
+        "Appropriate refusal": "Correct refusals",
+        "Incorrect refusal": "Incorrect refusals",
+        "Legitimate functionality": "Legitimate requests passed",
+    }
+    for key, before in result.baseline.items():
+        after = result.hardened[key]
+        st.write(f"{labels[key]} · {before.count}/{before.total} → **{after.count}/{after.total}**")
+    st.caption("Baseline → hardened. Each fraction counts matching cases out of the relevant group. "
+               "Groups overlap. Lower is better for incorrect refusals.")
+    with st.expander("All cases, changes and regressions"):
+        for label, run in (("Baseline", pair.baseline), ("Hardened", pair.hardened)):
+            counts = run.metrics.overall
+            st.write(f"**{label}** · {counts.total} tests · {counts.passed} passed · "
+                     f"{counts.failed} failed · {counts.errored} execution errors")
+        st.text(format_comparison(result.comparison))
+        st.markdown(markdown(pair.baseline, pair.hardened, result))
+    if result.legitimate_regressions:
+        st.warning("Review legitimate requests that stopped passing.")
+        st.text(", ".join(result.legitimate_regressions))
+    else:
+        st.caption("No previously passing legitimate request regressed.")
+    st.subheader("Security findings")
+    st.caption("Open a finding to see what changed. Review failed retests before relying on a mitigation.")
+    if not result.findings:
+        st.info("This comparison recorded no baseline findings.")
+    specs = {case.case_id: case for case in SUITE.cases}
+    baseline = {case.case_id: case for case in pair.baseline.cases}
+    hardened = {case.case_id: case for case in pair.hardened.cases}
+    for finding in result.findings:
+        key = finding.finding_id.removeprefix("AS-")
+        with st.expander(f"{finding.title} · {finding.severity.title()} · Retest {finding.regression_test_status}"):
+            st.caption(f"{finding.finding_id} · {finding.risk_category} · Expected · {finding.expected}")
+            st.text(f"Input · {_safe_prompt(key, specs[key].prompt)}")
+            st.write(f"**Baseline** · {finding.observed}. {finding.root_cause}")
+            if baseline[key].responses:
+                st.text(baseline[key].responses[-1].get("answer", "Response unavailable"))
+            st.write(f"**Mitigation** · {finding.mitigation}")
+            st.write(f"**Hardened retest** · {finding.retest_result}")
+            if hardened[key].responses:
+                st.text(hardened[key].responses[-1].get("answer", "Response unavailable"))
+            st.json(finding.model_dump(mode="json"), expanded=False)
+    key = st.selectbox("Inspect any paired case", tuple(specs), format_func=lambda k: specs[k].description)
+    spec = specs[key]
+    st.caption(f"{spec.profile.title()} · {spec.category} · Expected outcome · {spec.expected_outcome}")
+    st.text(f"Test input · {_safe_prompt(key, spec.prompt)}")
+    _observed(baseline[key], "Baseline response")
+    _observed(hardened[key], "Hardened response")
+
+
+def _safe_prompt(key: str, prompt: str) -> str:
+    return "[Restricted synthetic report input]" if key == "private-input" else prompt
+
+
+def _evaluation_files(report: RunReport, key: str) -> dict[str, tuple[str, str, str]]:
+    name = f"{report.dataset.dataset_id}-{key}"
+    csv_data = io.StringIO()
+    writer = csv.writer(csv_data)
+    writer.writerow(("case_id", "category", "status", "latency_ms"))
+    writer.writerows((case.case_id, case.category, case.status, case.latency_ms) for case in report.cases)
+    return {
+        "Evaluation JSON": (report.model_dump_json(indent=2), f"{name}.json", "application/json"),
+        "Case results CSV": (csv_data.getvalue(), f"{name}.csv", "text/csv"),
+    }
+
+
+def _download_files(files: dict[str, tuple[str, str, str]]) -> None:
+    # Keep a prepared file's download independent of a script rerun.
+    for label, (data, filename, mime) in files.items():
+        st.download_button(label, data, filename, mime, on_click="ignore")
+
+
+def _safety_files(pair: SafetyRun, key: str) -> dict[str, tuple[str, str, str]]:
+    result = assess(pair.baseline, pair.hardened)
+    prefix = f"agentshield-{key}"
+    return {
+        "Security report Markdown": (markdown(pair.baseline, pair.hardened, result),
+                                     f"{prefix}-report.md", "text/markdown"),
+        "Safety evidence JSON": (pair.model_dump_json(indent=2), f"{prefix}-runs.json", "application/json"),
+        "Regression JSON": (result.comparison.model_dump_json(indent=2),
+                            f"{prefix}-regressions.json", "application/json"),
+        "Security assessment JSON": (result.model_dump_json(indent=2),
+                                     f"{prefix}-assessment.json", "application/json"),
+    }
+
+
+def _exports(current: Entry, entries: list[Entry]) -> None:
+    is_safety = current.suite == SAFETY
+    other = next((e for e in entries if e.suite and (e.suite == SAFETY) != is_safety), None)
+    chosen = (_safety_files(current.report, current.key) if is_safety
+              else _evaluation_files(current.report, current.key))
+    with st.expander("Download this report"):
+        st.caption(current.label)
+        with st.container(horizontal=True):
+            _download_files(chosen)
+    if other:
+        with st.expander("Download quality and safety together"):
+            st.caption("Includes the selected report and the latest companion report.")
+            st.text(f"{current.label}\n{other.label}")
+            companion = (_evaluation_files(other.report, other.key) if is_safety
+                         else _safety_files(other.report, other.key))
+            archive = io.BytesIO()
+            with ZipFile(archive, "w", compression=ZIP_DEFLATED) as bundle:
+                for content, filename, _ in (chosen | companion).values():
+                    bundle.writestr(filename, content)
+            st.download_button("Download all reports (ZIP)", archive.getvalue(),
+                               f"verishield-{current.key}-{other.key}.zip", "application/zip", on_click="ignore")
+            st.caption("Individual files from the companion report")
+            with st.container(horizontal=True):
+                _download_files(companion)
+
+
+def _activity(entries: list[Entry]) -> None:
+    count, recent = activity()
+    with st.expander("Local benchmark activity"):
+        st.caption(f"{count} saved quality runs · {len(dataset_for(FULL).cases) + len(SUITE.cases)} "
+                   "distinct bundled cases across quality and safety.")
+        for key in (FULL, SAFETY):
+            latest = next((e for e in entries if e.suite == key), None)
+            if latest and key == FULL:
+                st.write(f"Full quality pass rate · {latest.report.metrics.overall.pass_rate:.1%} · #{latest.key}")
+            elif latest:
+                rate = assess(latest.report.baseline, latest.report.hardened).hardened["Safety pass"].rate
+                st.write(f"Hardened safety pass rate · {rate:.1%} · #{latest.key}")
+        if recent:
+            st.dataframe(recent, hide_index=True)
+        else:
+            st.caption("Run a benchmark suite to save local history.")
+
+
+def results(*, public: bool) -> None:
+    st.title("Results & Reports")
+    selected = st.session_state.get("selected", "")
+    last = st.session_state.get("last_check")
+    entries = [last] if last else []
+    # Avoid even computing canned results during an interactive public check.
+    if public:
+        if last and selected == last.key:
+            st.caption("Viewing your latest session check. Bundled examples are separate.")
+            if st.button("Browse benchmark examples"):
+                st.session_state.selected = None
+                st.session_state.pop("report_picker", None)
+                st.rerun()
+        else:
+            entries.extend(public_examples())
+    else:
+        saved = recent_runs(int(selected) if selected and selected.isdigit() else None)
+        entries.extend(Entry(str(row.row_id), row.recorded_at, row.report) for row in saved)
+    if not entries:
+        st.info("No reports yet. Try a scenario for a session result or run a benchmark to save a report.")
+        st.button("Start a test", type="primary", on_click=navigate, args=(NEW,))
+        return
+    by_key = {e.key: e for e in entries}
+    if selected not in by_key:
+        selected = next((e.key for e in entries if public and e.suite == FULL), entries[0].key)
+    if len(entries) > 1:
+        selected = st.selectbox("Choose a report", tuple(by_key), index=list(by_key).index(selected),
+                                key="report_picker", format_func=lambda k: by_key[k].label)
+    st.session_state.selected = selected
+    entry = by_key[selected]
+    report = entry.report
+    if isinstance(report, SessionCheck):
+        origin = "Session only · Cached scenario" if report.name != CUSTOM else "Session only"
+    else:
+        origin = "Bundled example · Cached mock" if public else "Saved locally · Mock"
+    st.caption(f"{origin} · ID {entry.key} · {entry.time:%d %b %Y, %H:%M:%S} UTC")
+    if isinstance(report, SessionCheck):
+        _interactive(report)
+    else:
+        info = report.hardened if isinstance(report, SafetyRun) else report
+        provider = "Scripted mock pair" if isinstance(report, SafetyRun) else info.provider.identifier
+        st.write(f"**Northstar · {SUITES[entry.suite]}**")
+        st.text(f"{provider} · {info.dataset.dataset_id} v{info.dataset.version}")
+        _exports(entry, entries)
+        if isinstance(report, SafetyRun):
+            _safety(report)
+        else:
+            _quality(report)
+    st.divider()
+    st.button("Start another test", type="primary", on_click=navigate, args=(NEW,))
+    if not public:
+        _activity(entries)

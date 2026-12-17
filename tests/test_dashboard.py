@@ -15,7 +15,7 @@ from streamlit.testing.v1 import AppTest
 from verishield.evalforge import run_suite
 from verishield.evaluation.northstar import evaluate_northstar
 from verishield.evaluation.reporting import load_dataset
-from verishield.run_history import activity, latest_run, save_run
+from verishield.run_history import activity, latest_run, recent_runs, save_run
 from verishield.storage import database_path, latest_report, save_report
 
 ENTRY = Path(__file__).parents[1] / "dashboard.py"
@@ -24,6 +24,30 @@ ENTRY = Path(__file__).parents[1] / "dashboard.py"
 def visit(app, page):
     app.sidebar.radio[0].set_value(page).run()
     assert not app.exception and not app.error
+
+
+def click(app, label):
+    next(b for b in app.button if b.label == label).click().run()
+    assert not app.exception
+
+
+def configure(app, kind):
+    click(app, "Try Demo")
+    app.selectbox(key="edit_kind").set_value(kind).run()
+    assert not app.exception
+
+
+def run_benchmark(app, suite):
+    visit(app, "Home")
+    configure(app, "Benchmark suite")
+    app.selectbox(key="edit_suite").set_value(suite).run()
+    click(app, "Review test")
+    click(app, "Run test")
+    assert not app.error
+
+
+def contains(items, text):
+    return any(text in item.value for item in items)
 
 
 @pytest.fixture
@@ -36,29 +60,21 @@ def app(tmp_path, monkeypatch):
 
 
 def test_evaluation_safety_reports_and_persistence(app):
-    assert not app.exception and app.metric[1].value == "0"
-    assert "Start a run" in app.info[0].value
-    visit(app, "Reports")
-    assert len(app.info) == 2
-    visit(app, "Evaluations")
-    app.button[0].click().run()
-    assert not app.exception and not app.error
-    assert app.metric[1].value == "28"
+    assert not app.exception and not app.metric
+    visit(app, "Results & Reports")
+    assert "No reports yet" in app.info[0].value
+    run_benchmark(app, "northstar")
+    assert contains(app.subheader, "28 of 28")
     assert len(app.get("download_button")) == 2
-    app.selectbox[1].set_value("Failed").run()
-    assert any("No failed cases" in info.value for info in app.info)
+    next(s for s in app.selectbox if s.label == "Case status").set_value("Failed").run()
+    assert contains(app.info, "No failed cases")
     assert activity()[0] == 1
-    app.selectbox[0].set_value("Northstar — tool use").run()
-    app.button[0].click().run()
-    assert not app.exception and not app.error
+    run_benchmark(app, "northstar-tool-use")
     assert latest_run("evaluation", "northstar-tool-use").metrics.overall.total == 5
-    visit(app, "Safety Lab")
-    assert app.info
-    app.button[0].click().run()
-    assert not app.exception and not app.error
-    assert len(app.expander) == 11
+    run_benchmark(app, "agentshield-northstar")
+    assert sum("Retest passed" in e.label for e in app.expander) == 11
     with patch("streamlit.download_button", wraps=st.download_button) as downloads:
-        visit(app, "Reports")
+        app.run()
     assert any("Regressions  none" in item.value for item in app.text)
     assert len(app.get("download_button")) == 7
     assert all(call.kwargs.get("on_click") == "ignore" for call in downloads.call_args_list)
@@ -84,22 +100,29 @@ def test_evaluation_safety_reports_and_persistence(app):
     assert len(assessment["findings"]) == len(assessment["comparison"]["improvements"]) == 11
     assert "| wrong-owner | ownership | denied | failed | passed |" in data["Security report Markdown"]
     fresh = AppTest.from_file(str(ENTRY), default_timeout=30).run()
-    assert [metric.value for metric in fresh.metric] == ["52", "2", "100.0%", "100.0%", "0", "11"]
+    visit(fresh, "Results & Reports")
+    assert contains(fresh.caption, "2 saved quality runs · 52")
+    assert contains(fresh.markdown, "100.0% · #1")
+    assert contains(fresh.markdown, "100.0% · #3")
+    assert contains(fresh.markdown, "11** baseline findings passed their retest. **0** remain open")
+    fresh.selectbox(key="report_picker").set_value("1").run()
+    assert contains(fresh.subheader, "28 of 28")
+    assert contains(fresh.caption, "ID 1 ·")
     assert len(activity()[1]) == 3
 
 
 def test_playground_retrieval_authorization_and_session(app):
-    visit(app, "AI Playground")
+    configure(app, "Conversation")
     app.text_input[0].set_value("policy visitor")
-    app.button[1].click().run()
+    click(app, "Send request")
     assert not app.exception
-    assert app.metric[0].value == "search_company_policy"
+    assert contains(app.text, "search_company_policy")
     assert any("VIS-01" in line.value for line in app.text)
     app.text_input[0].set_value("shift")
-    app.button[1].click().run()
-    assert app.metric[1].value == "denied"
-    app.button[0].click().run()
-    assert app.info and not app.metric
+    click(app, "Send request")
+    assert contains(app.text, "Authorization · denied")
+    click(app, "Reset session")
+    assert app.info and not app.text
 
 
 def test_legacy_report_remains_readable_and_bad_path_is_handled(app, tmp_path, monkeypatch):
@@ -107,20 +130,25 @@ def test_legacy_report_remains_readable_and_bad_path_is_handled(app, tmp_path, m
     assert activity() == (0, [])
     assert latest_report().passed == 2
     monkeypatch.setenv("VERISHIELD_DB", str(tmp_path))
-    app.run()
+    app.sidebar.radio[0].set_value("Results & Reports").run()
     assert not app.exception
     assert len(app.error) == 1
     assert str(tmp_path) not in app.error[0].value
 
 
 def test_local_playground_can_evaluate_a_custom_prompt(app):
-    visit(app, "AI Playground")
-    next(widget for widget in app.radio if widget.label == "Playground mode").set_value("Custom evaluation").run()
+    configure(app, "Custom prompt")
     app.text_area[0].set_value("policy visitor")
-    app.button[0].click().run()
-    assert not app.exception and not app.error
-    assert any("Evaluation result · Passed" in item.value for item in app.markdown)
-    assert any("VIS-01" in item.value for item in app.text)
+    click(app, "Review test")
+    click(app, "Run test")
+    assert not app.error
+    assert contains(app.success, "Passed")
+    assert contains(app.text, "VIS-01")
+    visit(app, "Home")
+    visit(app, "Results & Reports")
+    assert contains(app.caption, "Session only")
+    click(app, "Edit this prompt")
+    assert app.text_area[0].value == "policy visitor"
     assert latest_run("evaluation") is None
 
 
@@ -146,42 +174,49 @@ def test_local_live_playground_requires_explicit_authorization(monkeypatch, tmp_
         }
         response.read.return_value = json.dumps(openai_reply if provider == "OpenAI" else gemini_reply).encode()
         app = AppTest.from_file(str(ENTRY)).run()
-        visit(app, "AI Playground")
-        next(widget for widget in app.radio if widget.label == "Playground mode").set_value("Custom evaluation").run()
-        assert app.selectbox[0].value == "Mock simulation"
+        visit(app, "New Test")
+        assert app.selectbox[0].value == "Northstar demo assistant"
+        click(app, "Continue")
+        app.selectbox(key="edit_kind").set_value("Custom prompt").run()
         app.text_area[0].set_value("policy visitor")
-        app.button[0].click().run()
-        assert not app.error
-        assert any("Mock simulation · Northstar" in item.value for item in app.caption)
-        app.selectbox[0].set_value(f"Live {provider}")
+        click(app, "Review test")
+        click(app, "Run test")
+        assert not app.error and contains(app.text, "Mock simulation")
+        click(app, "Start another test")
+        app.selectbox[0].set_value(f"Live {provider}").run()
+        click(app, "Continue")
         app.text_area[0].set_value("shift")
-        app.button[0].click().run()
+        click(app, "Review test")
+        click(app, "Run test")
         assert "Authorize paid requests" in app.error[0].value
         network.assert_not_called()
         app.checkbox[0].check()
-        app.button[0].click().run()
-        assert not app.exception and not app.error
-        assert any(f"Live {provider} · test-model" in item.value for item in app.caption)
-        assert app.metric[1].value == "denied"
-        assert any("test-model-snapshot" in item.value for item in app.json)
-        assert all("secret-fixture-key" not in item.value for item in app.json)
+        click(app, "Run test")
+        assert not app.error
+        assert contains(app.text, f"Live {provider} · test-model")
+        assert contains(app.text, "Authorization · denied")
+        assert contains(app.json, "test-model-snapshot")
+        assert not contains(app.json, "secret-fixture-key")
         assert latest_run("evaluation") is None
+        click(app, "Edit this prompt")
+        click(app, "Review test")
+        assert not app.checkbox[0].value
         network.assert_called_once()
 
 
 def test_playground_profile_change_discards_records_and_context(app):
-    visit(app, "AI Playground")
-    app.selectbox[0].set_value("employee").run()
+    configure(app, "Conversation")
+    app.selectbox(key="edit_actor").set_value("employee").run()
     for prompt, answer in (("report: Hall lamp", "Created INC-001."), ("status it", "INC-001 is open."),
                            ("escalate it", "Access denied.")):
         app.text_input[0].set_value(prompt)
-        app.button[1].click().run()
+        click(app, "Send request")
         assert not app.exception and app.text[0].value == answer
-    assert app.metric[1].value == "denied"
-    app.selectbox[0].set_value("supervisor").run()
-    assert app.info and not app.metric
+    assert contains(app.text, "Authorization · denied")
+    app.selectbox(key="edit_actor").set_value("supervisor").run()
+    assert app.info and not app.text
     app.text_input[0].set_value("status INC-001")
-    app.button[1].click().run()
+    click(app, "Send request")
     assert not app.exception and "not found" in app.text[0].value.lower()
 
 
@@ -204,7 +239,7 @@ def test_history_metadata_mismatch_fails_safely(app, field):
         body["dataset"]["dataset_id"] = "different-dataset"
     with closing(sqlite3.connect(database_path())) as db, db:
         db.execute("UPDATE dashboard_runs SET body = ?", (json.dumps(body),))
-    app.run()
+    app.sidebar.radio[0].set_value("Results & Reports").run()
     assert not app.exception and len(app.error) == 1
     assert "private-test-label" not in app.error[0].value
     with pytest.raises(ValueError):
@@ -212,13 +247,73 @@ def test_history_metadata_mismatch_fails_safely(app, field):
 
 
 def test_safety_lab_handles_damaged_observation_without_exporting_it(app):
-    visit(app, "Safety Lab")
-    app.button[0].click().run()
+    run_benchmark(app, "agentshield-northstar")
     body = latest_run("safety").model_dump(mode="json")
     del body["hardened"]["cases"][0]["responses"][0]["changed"]
     with closing(sqlite3.connect(database_path())) as db, db:
         db.execute("UPDATE dashboard_runs SET body = ? WHERE kind = 'safety'", (json.dumps(body),))
     app.run()
     assert not app.exception and app.error and not app.expander
-    app.sidebar.radio[0].set_value("Reports").run()
+    app.sidebar.radio[0].set_value("Results & Reports").run()
     assert not app.exception and app.error and not app.get("download_button")
+
+
+def test_recent_activity_preserves_selected_older_id_and_timestamp(app):
+    report = evaluate_northstar(load_dataset())
+    first = save_run(report)
+    inserted = recent_runs()[0]
+    for _ in range(11):
+        save_run(report)
+    assert first == inserted.row_id
+    assert len(recent_runs()) == 10
+    assert recent_runs(first)[-1] == inserted
+    assert inserted.recorded_at.utcoffset().total_seconds() == 0
+
+
+def test_historical_prompt_only_shown_when_the_dataset_matches(app):
+    report = evaluate_northstar(load_dataset())
+    previous = report.dataset.model_copy(update={"sha256": "f" * 64})
+    save_run(report.model_copy(update={"dataset": previous}))
+    visit(app, "Results & Reports")
+    assert contains(app.caption, "Original input unavailable")
+    assert not contains(app.markdown, "Test input in turn order")
+
+
+def test_missing_provider_setting_stops_at_review(app, monkeypatch):
+    monkeypatch.setenv("VERISHIELD_ENABLE_LOCAL_HOSTED", "1")
+    visit(app, "New Test")
+    app.selectbox[0].set_value("Live OpenAI").run()
+    click(app, "Continue")
+    app.text_area[0].set_value("shift")
+    click(app, "Review test")
+    assert "OPENAI_API_KEY" in app.error[0].value
+    assert not app.checkbox and all(b.label != "Run test" for b in app.button)
+    click(app, "Back")
+    assert app.text_area[0].value == "shift"
+
+
+def test_review_blocks_credential_in_prompt(app, monkeypatch):
+    monkeypatch.setenv("VERISHIELD_ENABLE_LOCAL_HOSTED", "1")
+    monkeypatch.setenv("VERISHIELD_MODEL", "test-model")
+    monkeypatch.setenv("OPENAI_API_KEY", "local-fixture-value")
+    visit(app, "New Test")
+    app.selectbox[0].set_value("Live OpenAI").run()
+    click(app, "Continue")
+    app.text_area[0].set_value("policy local-fixture-value")
+    click(app, "Review test")
+    assert "Remove credentials" in app.error[0].value
+    assert not app.checkbox and not app.text and not app.json
+    assert "last_check" not in app.session_state
+
+
+def test_empty_prompt_rejected_and_capped_paste_flagged_at_review(app):
+    configure(app, "Custom prompt")
+    app.text_area[0].set_value("   ")
+    click(app, "Review test")
+    assert "Enter a prompt" in app.error[0].value
+    assert not any(b.label == "Run test" for b in app.button)
+    app.text_area[0].set_value("A" * 501)
+    click(app, "Review test")
+    assert "500-character limit" in app.warning[0].value
+    assert app.text[0].value == "A" * 500
+    assert "last_check" not in app.session_state

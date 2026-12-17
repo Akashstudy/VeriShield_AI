@@ -3,6 +3,7 @@
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Literal, overload
 
@@ -66,15 +67,40 @@ def _read_run(kind: Kind, dataset: str, body: str) -> RunReport | SafetyRun:
     return report
 
 
-def save_run(report: RunReport | SafetyRun) -> None:
+def save_run(report: RunReport | SafetyRun) -> int:
     kind = "safety" if isinstance(report, SafetyRun) else "evaluation"
     dataset = _dashboard_dataset(report)
     with _history(write=True) as db:
         assert db is not None
-        db.execute(
+        cursor = db.execute(
             "INSERT INTO dashboard_runs (kind,dataset,recorded_at,body) VALUES (?,?,?,?)",
             (kind, dataset, datetime.now(timezone.utc).isoformat(timespec="seconds"), report.model_dump_json()),
         )
+        assert cursor.lastrowid is not None
+        return cursor.lastrowid
+
+
+@dataclass(frozen=True)
+class SavedRun:
+    row_id: int
+    recorded_at: datetime
+    report: RunReport | SafetyRun
+
+
+def recent_runs(selected: int | None = None) -> list[SavedRun]:
+    """Keep the chosen report and latest per suite accessible alongside recent activity."""
+    with _history() as db:
+        if db is None:
+            return []
+        rows = db.execute("""
+            SELECT id, recorded_at, kind, dataset, body FROM dashboard_runs
+            WHERE id IN (SELECT id FROM dashboard_runs ORDER BY id DESC LIMIT 10)
+               OR id IN (SELECT MAX(id) FROM dashboard_runs GROUP BY dataset)
+               OR id = ?
+            ORDER BY id DESC
+        """, (selected,)).fetchall()
+    return [SavedRun(key, datetime.fromisoformat(time), _read_run(kind, dataset, body))
+            for key, time, kind, dataset, body in rows]
 
 
 @overload
