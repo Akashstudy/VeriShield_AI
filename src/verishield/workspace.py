@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import streamlit as st
 
+from .app_connector import ApplicationResult
 from .evaluation.northstar import evaluate_northstar
 from .evaluation.reporting import load_dataset
 from .evaluation.results import CaseResult, RunReport
@@ -18,6 +19,7 @@ from .safety.report import assess
 
 HOME, NEW, RESULTS, HELP = PAGES = ("Home", "New Test", "Results & Reports", "Help & Integration")
 DEMO = "Northstar demo assistant"
+LOCAL_APP = "Local application"
 CUSTOM = "Custom prompt"
 FULL = "northstar"
 TOOLS = "northstar-tool-use"
@@ -81,16 +83,18 @@ class SessionCheck:
 class Entry:
     key: str
     time: datetime
-    report: SessionCheck | RunReport | SafetyRun
+    report: SessionCheck | ApplicationResult | RunReport | SafetyRun
 
     @property
     def suite(self) -> str | None:
-        if isinstance(self.report, SessionCheck):
+        if isinstance(self.report, (SessionCheck, ApplicationResult)):
             return None
         return SAFETY if isinstance(self.report, SafetyRun) else self.report.dataset.dataset_id
 
     @property
     def label(self) -> str:
+        if isinstance(self.report, ApplicationResult):
+            return f"This session · Local application · {self.report.response.application}"
         if isinstance(self.report, SessionCheck):
             mode = f"Live {self.report.provider}" if self.report.live else "Mock"
             return f"This session · {mode} · {self.report.name}"

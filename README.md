@@ -43,7 +43,14 @@ Open the local URL printed by Streamlit, normally `http://127.0.0.1:8501`. The d
 2. Choose **Start another test → Continue → Custom prompt**. Try `shift` as a guest. Expecting success produces a mismatch. Edit the test to expect denial and compare the same response. Use **Conversation** locally for unscored multi-turn requests.
 3. Select **Benchmark suite** as the test type. Choose the full quality suite, tool-use subset or safety comparison. Review and run locally, or open a cached example in the public preview.
 4. In **Results & Reports**, check the target, mode, source, timestamp and ID before inspecting cases or downloading a benchmark. The latest interactive check stays in the session. Local benchmark reports persist in SQLite.
-5. Open **Help & Integration** for model setup, definitions, the benchmark library and threat model. External application connections are planned.
+5. Open **Help & Integration** for model setup, definitions, the benchmark library and threat model.
+
+## Test an application on your computer
+
+The local workbench supports one authorized, offline application through a fixed JSON interface.
+Set `VERISHIELD_APP_ENDPOINT` before starting the workbench on `127.0.0.1`. Choose **New Test → Local application → Verify connection**. Check the application name, choose a test category and review a fictional prompt. A successful connection lets EvalForge compare the application’s reported outcome with your expectation.
+
+The public demo stays mock-only. The [local integration guide](docs/LOCAL_APPLICATION.md) includes the request and response formats, a working example and troubleshooting steps.
 
 ## EvalForge benchmark
 

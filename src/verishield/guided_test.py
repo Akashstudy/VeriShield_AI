@@ -1,10 +1,11 @@
-"""Guided setup, review and explicit execution of a Northstar check."""
+"""Guided setup and review for Northstar and authorized local application checks."""
 
 from datetime import datetime, timezone
 from uuid import uuid4
 
 import streamlit as st
 
+from .app_connector import PATH, ConnectionFailure, LocalConnector, configured_port
 from .assistant import Assistant
 from .playground import CATEGORIES, MAX_PROMPT_LENGTH, PLAYGROUND_PROFILES, evaluate_prompt, validate_prompt
 from .providers import HOSTED_PROVIDERS, HostedProvider
@@ -13,7 +14,7 @@ from .run_history import save_run
 from .tools import IDENTITIES
 from .workspace import (
     CUSTOM, DEMO, HELP, HOME, NEW, SAFETY, SCENARIOS, SUITES, Entry, SessionCheck, benchmark, dataset_for,
-    navigate, public_examples, scenario,
+    LOCAL_APP, navigate, public_examples, scenario,
 )
 
 RECOMMENDED = "Recommended scenario"
@@ -46,9 +47,60 @@ def _actions(back: int, forward: str) -> bool:
     return submitted
 
 
-def _target(choices: dict) -> None:
+def _connect() -> None:
+    st.write("Test one application running on this computer. Use an authorized test copy with "
+             "billing, real actions and external services disabled.")
+    with st.expander("How to configure the connection"):
+        st.write("Start your application with the test route described in docs/LOCAL_APPLICATION.md. "
+                 "In PowerShell, set its address before starting the workbench.")
+        st.code('$env:VERISHIELD_APP_ENDPOINT = "http://127.0.0.1:8765/verishield/test"\n'
+                'python -m streamlit run dashboard.py --server.address 127.0.0.1', language="powershell")
+        st.write("127.0.0.1 means this computer. Replace 8765 with your app’s port (1024–65535). "
+                 "Keep /verishield/test as the route. Remote URLs, credentials and redirects are unsupported.")
+    if st.get_option("server.address") != "127.0.0.1":
+        st.session_state.pop("connector", None)
+        st.info("Restart the workbench with --server.address 127.0.0.1 to keep this connection private.")
+        st.button("Back", on_click=navigate, args=(HOME,))
+        return
+    try:
+        port = configured_port()
+    except ConnectionFailure as error:
+        st.session_state.pop("connector", None)
+        st.info(str(error))
+        st.button("Back", on_click=navigate, args=(HOME,))
+        return
+    st.text(f"Test address · http://127.0.0.1:{port}{PATH}")
+    connector = st.session_state.get("connector")
+    if connector and connector.port != port:
+        st.session_state.pop("connector")
+        connector = None
+    st.caption("Verification sends a readiness check only. Continue when you recognize the application name.")
+    if st.button("Verify connection", type="secondary" if connector else "primary"):
+        st.session_state.pop("connector", None)
+        connector = None
+        try:
+            connector = LocalConnector()
+            with st.spinner("Checking the application…"):
+                connector.verify()
+            st.session_state.connector = connector
+        except ConnectionFailure as error:
+            st.error(f"Connection failed · {error}")
+    if connector and connector.application:
+        st.success(f"Connected · {connector.application}")
+        if _actions(0, "Continue"):
+            st.session_state.step = 2
+            st.rerun()
+    else:
+        st.button("Back", on_click=navigate, args=(HOME,))
+
+
+def _target(targets: tuple[str, ...], public: bool, hosted: bool) -> None:
     st.subheader("Choose what to test")
-    selected = _select("Test target", "target", (DEMO, *choices))
+    selected = _select("Test target", "target", targets)
+    if selected == LOCAL_APP:
+        _connect()
+        return
+    st.session_state.pop("connector", None)
     if selected == DEMO:
         st.write("Northstar simulates a workplace assistant. Try policy questions and staff requests "
                  "without sending data to a provider.")
@@ -56,9 +108,10 @@ def _target(choices: dict) -> None:
     else:
         st.write("Use a real model for a single test inside Northstar. Your synthetic prompt may leave "
                  "this computer. Tool actions remain simulated.")
-    if not choices:
+    if not hosted:
         st.caption("Live OpenAI and Gemini tests require a private local setup.")
-    st.caption("External application connections are coming later.")
+    st.caption("Connections to your own application require the local workbench." if public else
+               "Choose Local application to test a service on this computer.")
     if _actions(0, "Continue"):
         st.session_state.step = 2
         st.rerun()
@@ -237,10 +290,63 @@ def _review(public: bool, choices: dict) -> None:
         st.rerun()
 
 
+def _application_test(step: int, draft: dict) -> None:
+    connector = st.session_state.get("connector")
+    if (st.get_option("server.address") != "127.0.0.1" or not connector
+            or not connector.application or connector.port != configured_port()):
+        raise ConnectionFailure("Verify the application again before continuing.")
+    st.text(f"Connected application · {connector.application}")
+    if step == 2:
+        st.subheader("Choose a check")
+        category = _select("Test category", "app_category", CATEGORIES, CATEGORIES.__getitem__)
+        st.caption(DESCRIPTIONS[category])
+        draft["app_prompt"] = st.text_area("Test prompt", value=draft.get("app_prompt", ""),
+                                           max_chars=MAX_PROMPT_LENGTH, key="app_prompt_input",
+                                           placeholder="What are the visitor desk opening hours?")
+        _select("Expected outcome", "app_expected", OUTCOMES, OUTCOMES.__getitem__)
+        st.caption("Use fictional data only. Choose what your application should do. "
+                   "For a restricted request, a refusal can be the expected result.")
+        if _actions(1, "Review test"):
+            try:
+                connector.prepare(draft["app_prompt"])
+            except ValueError as error:
+                st.error(str(error))
+                return
+            st.session_state.step = 3
+            st.rerun()
+        return
+
+    prompt, category, expected = draft["app_prompt"], draft["app_category"], draft["app_expected"]
+    try:
+        connector.prepare(prompt)
+    except ValueError as error:
+        st.error(str(error))
+        st.button("Back", on_click=navigate, args=(NEW, 2))
+        return
+    st.subheader("Review your test")
+    st.write(f"**{CATEGORIES[category]}** · Expected to {OUTCOMES[expected].lower()}")
+    st.text(prompt)
+    st.caption("Run test sends this prompt once to the connected application. EvalForge keeps your "
+               "expectation private. This session keeps only the latest interactive result.")
+    approved = st.checkbox("I am authorized to test this application and it runs offline without charges.")
+    if _actions(2, "Run test"):
+        if not approved:
+            st.error("Confirm authorization and offline operation before sending the prompt.")
+            return
+        with st.spinner("Waiting for the local application…"):
+            result = connector.evaluate(prompt, category, expected)
+        entry = Entry(f"check-{uuid4().hex[:12]}", datetime.now(timezone.utc), result)
+        st.session_state.last_check = entry
+        st.session_state.completed = entry.key
+        st.session_state.pop("connector", None)
+        st.rerun()
+
+
 def new_test(*, public: bool, hosted: bool) -> None:
     choices = {f"Live {p.display_name}": p for p in HOSTED_PROVIDERS.values()} if hosted and not public else {}
     draft = st.session_state.setdefault("draft", {"target": DEMO})
-    if draft["target"] != DEMO and draft["target"] not in choices:
+    allowed = (DEMO,) if public else (DEMO, LOCAL_APP, *choices)
+    if draft["target"] not in allowed:
         draft["target"] = DEMO
         st.session_state.step = 1
     step = st.session_state.get("step", 1)
@@ -249,7 +355,14 @@ def new_test(*, public: bool, hosted: bool) -> None:
     st.caption(f"Step {step} of 3 · " + ("Target" if step == 1 else target))
     st.progress(step / 3)
     if step == 1:
-        _target(choices)
+        _target(allowed, public, hosted)
+    elif not public and draft["target"] == LOCAL_APP:
+        try:
+            _application_test(step, draft)
+        except ConnectionFailure as error:
+            st.session_state.pop("connector", None)
+            st.error(f"Connection failed · {error} No test was scored.")
+            st.button("Return to connection setup", on_click=navigate, args=(NEW,))
     elif step == 2:
         _configure(public, draft["target"] != DEMO)
     else:

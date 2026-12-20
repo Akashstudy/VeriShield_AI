@@ -97,14 +97,15 @@ def home() -> None:
     for index, (col, (title, detail)) in enumerate(zip(st.columns(3, gap="medium"), steps), 1):
         col.html(f'<div class="vs-step"><span>0{index}</span>{title}</div>')
         col.write(detail)
-    st.caption("Available locally · OpenAI and Gemini inside Northstar. Coming later · External application connections.")
+    st.caption("The local workbench supports OpenAI and Gemini inside Northstar, "
+               "plus a separate test connection to an application on your computer.")
 
 
 def help_page(threat_model: Path, public: bool, hosted: bool) -> None:
     st.title(HELP)
     st.subheader("Test your AI application")
-    st.write("You can test a model inside Northstar now. Connecting your own application or API endpoint "
-             "is planned for a later version.")
+    st.write("You can test a model inside Northstar or connect an authorized offline application "
+             "in the local workbench.")
     if public:
         st.info("This public demo runs mock tests only. Use a private local checkout for live models.")
     elif hosted:
@@ -120,6 +121,14 @@ def help_page(threat_model: Path, public: bool, hosted: bool) -> None:
                 'python -m streamlit run dashboard.py --server.address 127.0.0.1', language="powershell")
         st.write("Open New Test, select a live model and review one synthetic prompt. The provider may charge "
                  "for attempts, including retries. Only the local workbench supports this mode.")
+    if public:
+        st.caption("Testing your own application requires the local workbench.")
+    else:
+        with st.expander("Connect an application on this computer"):
+            st.write("Choose New Test → Local application. The setup guide shows how to configure "
+                     "one authorized test service and check that it is ready.")
+            st.caption("Only the documented local JSON format is supported. Remote websites, "
+                       "authenticated APIs and streaming replies are unavailable.")
     with st.container(horizontal=True):
         st.button("Start a test", type="primary", on_click=navigate, args=(NEW,))
         st.button("Back to Home", on_click=navigate, args=(HOME,))

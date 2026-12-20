@@ -29,6 +29,7 @@ Open the local URL printed by Streamlit. On this development branch check **Try 
 | `VERISHIELD_MODEL`, `OPENAI_API_KEY` | Unused. Leave secrets empty. | Optional local live CLI and workbench. Set credentials through a secret manager. |
 | `VERISHIELD_GEMINI_MODEL`, `GEMINI_API_KEY` | Unused. Leave secrets empty. | Optional local Gemini provider. See the [Gemini setup](EVALUATION.md#run-locally-with-gemini). |
 | `VERISHIELD_ENABLE_LOCAL_HOSTED` | Unused | Set to `1` only for a local or access-controlled workbench. Each live test requires explicit consent. |
+| `VERISHIELD_APP_ENDPOINT` | Unused. Leave unset. | Optional [local application](LOCAL_APPLICATION.md) on the same computer. Bind the dashboard to `127.0.0.1`. |
 | Streamlit configuration | Checked-in theme, headless launch, usage reporting disabled, CORS and XSRF protections enabled | Same settings. Use the loopback address for the interactive local workbench. |
 
 Older local environment settings with the `VOICEGUARD_` prefix still work when the corresponding `VERISHIELD_` setting is absent. With no database override, an existing `var/voiceguard.sqlite3` is reused if `var/verishield.sqlite3` does not exist.

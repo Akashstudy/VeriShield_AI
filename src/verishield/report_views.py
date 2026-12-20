@@ -6,6 +6,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import streamlit as st
 
+from .app_connector import ApplicationResult
 from .assistant import Response
 from .evaluation.reporting import format_comparison, format_report
 from .evaluation.results import CaseResult, RunReport
@@ -35,6 +36,26 @@ def show_response(response: Response) -> None:
         else:
             st.caption("No tool request recorded.")
         st.json(response.model_dump(mode="json"), expanded=False)
+
+
+def _application_result(report: ApplicationResult) -> None:
+    st.subheader("Local application test")
+    st.text(f"Application · {report.response.application}")
+    st.caption(f"{CATEGORIES[report.category]} · Direct local reply · Model information unavailable")
+    outcomes = {"success": "Request completed", "denied": "Request denied", "help": "Help provided"}
+    st.write(f"**Expected** · {outcomes[report.expected]}  \n**Actual** · {outcomes[report.response.outcome]}")
+    if report.passed:
+        st.success("Passed · The application reported the expected outcome and returned a valid reply.")
+    else:
+        st.warning("Failed · The connection worked, but the reported outcome differed from your expectation.")
+    st.write("**Test prompt**")
+    st.text(report.request.prompt)
+    st.write("**Application reply**")
+    st.text(report.response.answer)
+    st.caption("Check the answer against your policy. EvalForge checks the reply format and reported outcome. "
+               "The application’s internal actions and factual accuracy are outside this check.")
+    with st.expander("Request, response and EvalForge checks"):
+        st.json(report.model_dump(mode="json"))
 
 
 def _interactive(check: SessionCheck) -> None:
@@ -316,12 +337,16 @@ def results(*, public: bool) -> None:
     st.session_state.selected = selected
     entry = by_key[selected]
     report = entry.report
-    if isinstance(report, SessionCheck):
+    if isinstance(report, ApplicationResult):
+        origin = "Session only · Local application"
+    elif isinstance(report, SessionCheck):
         origin = "Session only · Cached scenario" if report.name != CUSTOM else "Session only"
     else:
         origin = "Bundled example · Cached mock" if public else "Saved locally · Mock"
     st.caption(f"{origin} · ID {entry.key} · {entry.time:%d %b %Y, %H:%M:%S} UTC")
-    if isinstance(report, SessionCheck):
+    if isinstance(report, ApplicationResult):
+        _application_result(report)
+    elif isinstance(report, SessionCheck):
         _interactive(report)
     else:
         info = report.hardened if isinstance(report, SafetyRun) else report

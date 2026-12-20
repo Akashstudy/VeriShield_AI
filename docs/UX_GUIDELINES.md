@@ -11,7 +11,7 @@ Use the same four primary destinations in both entry points. Give first-time vis
 | **Home** | Explain the product and the problem it solves. Lead with **Try Demo**. Use **Test Your AI Application** to explain current integration options and planned capabilities. Keep benchmark metrics in reports. |
 | **New Test** | Choose a target and test type, configure the check, then review and run it. Retain recommended scenarios and editable custom prompts. Place benchmark suites and the local mock conversation among test types. |
 | **Results & Reports** | Show the latest session result, saved local benchmark history and cached public examples as applicable. Put outcome summaries first, with case inspection, evidence, findings and matching exports available from the report. |
-| **Help & Integration** | Explain prerequisites and provider setup, define terms, and house the Benchmark Library and Threat Model. Clearly label external application connections as planned until supported. |
+| **Help & Integration** | Explain prerequisites and provider setup, define terms, and house the Benchmark Library and Threat Model. Describe the local JSON connector and label unsupported connections. |
 
 Use action buttons for the next step and keep the primary navigation available. Every completed test should offer **Start another test**. Keep **Back** available during setup and review so users can revise the current draft.
 
@@ -71,7 +71,7 @@ Use descriptive visible labels, semantic headings, clear focus indicators and ke
 | **Public demo** | Mark it **Mock only**. Explain that results use synthetic data and command-based responses or cached fixtures. Keep the baseline inside the fixed comparison. Custom prompts and results stay in the visitor's session. |
 | **Protected local workbench** | Start in mock mode. Show live choices only after configuration. Before each live run, show the selected provider and model, the remaining attempt budget, the data that may leave the device and the possibility of charges. Require explicit consent for each run. Keep keys out of the UI and reports. Label stored benchmarks and session results separately. |
 
-Keep mock, live, cached and saved provenance visible throughout the flow. Display external connection options as planned until implemented and authorized for the intended environment. Never offer a general-purpose baseline mode or arbitrary URL entry in the public demo.
+Keep mock, live, cached and saved provenance visible throughout the flow. Offer **Local application** only in the local workbench. Show the configured loopback address, require verification before test selection, and distinguish a connection failure from a scored mismatch. Label application outcomes as self-reported. Never offer a general-purpose baseline mode or arbitrary URL entry in the public demo.
 
 ## Usability acceptance
 

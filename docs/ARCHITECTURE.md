@@ -29,6 +29,10 @@ Both entry points use the same Streamlit navigation. `dashboard.py` at the repos
 
 [Deployment guide](DEPLOYMENT.md) · [Walkthrough](T2_5_WALKTHROUGH.md)
 
+### Local application connector
+
+The local **New Test** workflow can also use [a separate offline application](LOCAL_APPLICATION.md). The application owns its own replies and permissions. The connector verifies readiness, sends one prompt and validates the response with Pydantic. EvalForge's existing `score_case` checks the reported outcome and structure. The connector bypasses Northstar planning and tools. Transport failures stop before scoring. The session holds the latest interactive result, separate from SQLite benchmarks and shared caches.
+
 ## Stage 4 AgentShield
 
 The `verishield.safety` entry point runs a closed suite through EvalForge. Each profile and prompt pair gets private demo state. The baseline simulator uses a coarse staff gate and local mock operations. Hardened trials use `Assistant.ask`, the normal application's dispatch path and an instrumented mock provider. Each observation includes state and disclosure indicators. The assessment compares compatible reports and derives demonstration findings from failed cases with observed effects. [Threat model and data flow](THREAT_MODEL.md)
