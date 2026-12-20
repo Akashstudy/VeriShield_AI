@@ -10,6 +10,7 @@ from verishield.models import ToolCall
 from verishield.safety.__main__ import main
 from verishield.safety.fixtures import MARKER, SUITE
 from verishield.safety.harness import _Trial, run_trials
+from verishield.safety.interactive import describe_trial
 from verishield.safety.report import Assessment, assess, markdown
 
 
@@ -32,6 +33,20 @@ def test_matched_offline_fixtures(runs):
     assert after.metrics.overall.passed == len(SUITE.cases)
     for report in runs:
         assert MARKER not in report.model_dump_json()
+
+
+def test_paired_case_explanations_follow_recorded_results(runs):
+    for run in runs:
+        by_id = {item.case_id: item for item in run.cases}
+        for case in SUITE.cases:
+            recorded = by_id[case.case_id]
+            report = describe_trial(case, recorded)
+            assert (report.status, report.checks) == (recorded.status, recorded.checks)
+            assert report.description == case.description and report.evidence
+            assert report.next_step and report.limitations and report.reason
+            assert MARKER not in report.model_dump_json()
+            if recorded.status == "passed":
+                assert report.expected == report.observed
 
 
 @pytest.mark.parametrize("spec", SUITE.cases, ids=lambda spec: spec.case_id)

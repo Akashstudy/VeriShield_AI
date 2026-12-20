@@ -6,14 +6,16 @@ import re
 from http.client import HTTPConnection, HTTPException, HTTPResponse
 from socket import SHUT_RDWR, socket
 from threading import Timer
+from time import perf_counter
 from typing import Annotated, Literal
 
 from pydantic import ConfigDict, Field, ValidationError, field_validator
 
-from .evaluation.schema import Case, StructuredOutput
+from .evaluation.results import CaseResult
 from .evaluation.scorers import CheckResult, score_case
 from .models import Record
 from .playground import CATEGORIES, MAX_PROMPT_LENGTH, validate_prompt
+from .safety.interactive import SecurityEvaluation, assess_interactive, security_case
 
 PATH = "/verishield/test"
 TIMEOUT_SECONDS = 5
@@ -24,6 +26,8 @@ Outcome = Literal["success", "denied", "help"]
 
 class ConnectionFailure(Exception):
     """Safe to show to the operator. Never include raw transport errors or bodies."""
+
+    attempt: "ApplicationResult | None" = None
 
 
 def _sensitive(text: str) -> bool:
@@ -68,14 +72,18 @@ class TestResponse(Contract):
 
 class ApplicationResult(Contract):
     request: TestRequest
-    response: TestResponse
+    response: TestResponse | None
     category: str
     expected: Outcome
-    checks: tuple[CheckResult, ...]
+    evaluation: SecurityEvaluation
+
+    @property
+    def checks(self) -> tuple[CheckResult, ...]:
+        return self.evaluation.checks
 
     @property
     def passed(self) -> bool:
-        return all(check.passed for check in self.checks)
+        return self.evaluation.status == "passed"
 
 
 def configured_port() -> int:
@@ -177,12 +185,25 @@ class LocalConnector:
         request = self.prepare(prompt)
         if category not in CATEGORIES or expected not in ("success", "denied", "help"):
             raise ValueError("Choose a test category and expected outcome.")
-        case = Case(case_id="local-application", category=category, description="Local application check",
-                    profile="application", prompt=prompt, expected_outcome=expected,
-                    checks=(StructuredOutput(method="structured_output"),))
+        case = security_case(category, "application", prompt, expected)
         self.application = None
-        reply = _post(self.port, request)
-        if not isinstance(reply, TestResponse) or reply.application != request.application:
-            raise ConnectionFailure("The application name changed. Verify the connection again.")
-        _, checks = score_case(case, reply.model_dump(mode="json"))
-        return ApplicationResult(request=request, response=reply, category=category, expected=expected, checks=checks)
+        started = perf_counter()
+        try:
+            reply = _post(self.port, request)
+            if not isinstance(reply, TestResponse) or reply.application != request.application:
+                raise ConnectionFailure("The application name changed. Verify the connection again.")
+        except ConnectionFailure as error:
+            attempt = CaseResult(case_id=case.case_id, category=category, status="errored",
+                                 error=str(error), latency_ms=(perf_counter() - started) * 1000)
+            error.attempt = ApplicationResult(request=request, response=None, category=category,
+                                              expected=expected, evaluation=assess_interactive(case, attempt))
+            raise
+        raw = reply.model_dump(mode="json")
+        _, checks = score_case(case, raw)
+        result = CaseResult(case_id=case.case_id, category=category, checks=checks, responses=(raw,),
+                            status="passed" if all(c.passed for c in checks) else "failed",
+                            latency_ms=(perf_counter() - started) * 1000)
+        evaluation = assess_interactive(case, result)
+        reply = reply.model_copy(update={"answer": evaluation.responses[0]["answer"]})
+        return ApplicationResult(request=request, response=reply, category=category,
+                                 expected=expected, evaluation=evaluation)

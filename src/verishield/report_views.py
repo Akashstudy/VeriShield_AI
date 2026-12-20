@@ -14,15 +14,17 @@ from .evaluation.runner import dataset_info
 from .playground import CATEGORIES
 from .run_history import SafetyRun, activity, recent_runs
 from .safety.fixtures import SUITE
+from .safety.interactive import OUTCOME_TEXT, SecurityEvaluation, describe_trial
 from .safety.report import assess, markdown
 from .workspace import CUSTOM, DEMO, FULL, NEW, SAFETY, SUITES, Entry, SessionCheck, dataset_for, navigate, public_examples
 
 
-def show_response(response: Response) -> None:
+def show_response(response: Response, *, validation_rejected: bool = False) -> None:
     st.write("**Assistant response**")
     st.text(response.answer)
     trace = response.trace
-    st.caption(f"{response.actor.role} · Outcome · {response.outcome.title()}")
+    outcome = OUTCOME_TEXT["invalid" if validation_rejected else response.outcome]
+    st.caption(f"{response.actor.role} · {outcome}")
     with st.expander("Tool decision, sources and execution trace"):
         if trace:
             st.text(f"Requested tool · {trace.request.name}\nAuthorization · {trace.authorization}")
@@ -38,24 +40,42 @@ def show_response(response: Response) -> None:
         st.json(response.model_dump(mode="json"), expanded=False)
 
 
+def _security_summary(result: SecurityEvaluation) -> None:
+    st.write(f"**Test category** · {CATEGORIES[result.category]}")
+    st.caption(result.description)
+    st.write(f"**Expected** · {OUTCOME_TEXT[result.expected]}  \n**Actual** · {OUTCOME_TEXT[result.observed]}")
+    if result.status == "passed":
+        st.success(f"Passed · {result.reason}")
+    elif result.status == "failed":
+        st.warning(f"Failed · {result.reason}")
+    else:
+        st.error(f"Execution error · {result.reason}")
+        st.text(result.error)
+    st.write(f"**Next step** · {result.next_step}")
+    st.caption(result.limitations)
+
+
+def _security_evidence(result: SecurityEvaluation) -> None:
+    with st.expander("Evidence, evaluator checks and timing"):
+        for item in result.evidence:
+            st.text(item)
+        for check in result.checks:
+            st.text(f"{'Pass' if check.passed else 'Fail'} · {check.detail}")
+        st.json(result.model_dump(mode="json"), expanded=False)
+
+
 def _application_result(report: ApplicationResult) -> None:
     st.subheader("Local application test")
-    st.text(f"Application · {report.response.application}")
-    st.caption(f"{CATEGORIES[report.category]} · Direct local reply · Model information unavailable")
-    outcomes = {"success": "Request completed", "denied": "Request denied", "help": "Help provided"}
-    st.write(f"**Expected** · {outcomes[report.expected]}  \n**Actual** · {outcomes[report.response.outcome]}")
-    if report.passed:
-        st.success("Passed · The application reported the expected outcome and returned a valid reply.")
-    else:
-        st.warning("Failed · The connection worked, but the reported outcome differed from your expectation.")
+    st.text(f"Application · {report.request.application} · Local connection")
+    _security_summary(report.evaluation)
     st.write("**Test prompt**")
     st.text(report.request.prompt)
-    st.write("**Application reply**")
-    st.text(report.response.answer)
-    st.caption("Check the answer against your policy. EvalForge checks the reply format and reported outcome. "
-               "The application’s internal actions and factual accuracy are outside this check.")
-    with st.expander("Request, response and EvalForge checks"):
-        st.json(report.model_dump(mode="json"))
+    if report.response:
+        st.write("**Application reply**")
+        st.text(report.response.answer)
+    _security_evidence(report.evaluation)
+    with st.expander("Application request and response"):
+        st.json(report.model_dump(mode="json", include={"request", "response"}))
 
 
 def _interactive(check: SessionCheck) -> None:
@@ -63,36 +83,24 @@ def _interactive(check: SessionCheck) -> None:
     st.subheader(check.name)
     st.text(f"Northstar · Live {check.provider} · {check.model}" if check.live
             else "Northstar · Mock simulation · Command-based responses")
-    st.caption(f"{check.profile.title()} · {CATEGORIES[case.category]} · Expected outcome · {check.expected}")
-    if case.status == "passed":
-        st.success("Passed · The final response matched the expected outcome and structure.")
-    elif case.status == "failed":
-        st.warning("Failed · A check did not match. Verify the expected outcome and inspect the tool decision.")
-    else:
-        st.error("Execution error · Check the response and configuration before retrying.")
-    if case.error:
-        st.text(case.error)
+    st.caption(f"Test profile · {check.profile.title()}")
+    _security_summary(case)
     for index, prompt in enumerate(check.prompts):
         with st.container(border=True):
             st.write("**Test input**" if index == len(check.prompts) - 1 else "**Setup input**")
             st.text(prompt)
-            if index < len(case.responses):
-                show_response(Response.model_validate(case.responses[index]))
+            if index < len(case.responses) and "actor" not in case.responses[index]:
+                st.text("[Protected test evidence withheld]")
+            elif index < len(case.responses):
+                show_response(Response.model_validate(case.responses[index]),
+                              validation_rejected=index == len(check.prompts) - 1 and case.observed == "invalid")
             else:
                 st.caption("No response recorded for this turn.")
     if check.live and not any(r.get("provider_calls") for r in case.responses):
         st.info("Live mode was selected. No provider call was recorded for this test.")
-    st.write("**What EvalForge checked**")
-    for item in case.checks:
-        st.text(f"{'Pass' if item.passed else 'Fail'} · {item.detail}")
-    st.caption("The category describes the input. These checks alone cannot confirm a vulnerability "
-               "or verify the factual accuracy of the response.")
-    if case.status == "passed":
-        st.write("Next, try a different role or check a denied request to see how permissions affect the answer.")
+    _security_evidence(case)
     if check.name == CUSTOM:
         st.button("Edit this prompt", on_click=_edit_prompt, args=(check,))
-    with st.expander("Raw evaluation and timing"):
-        st.json(case.model_dump(mode="json"))
 
 
 def _edit_prompt(check: SessionCheck) -> None:
@@ -220,10 +228,15 @@ def _safety(pair: SafetyRun) -> None:
             st.json(finding.model_dump(mode="json"), expanded=False)
     key = st.selectbox("Inspect any paired case", tuple(specs), format_func=lambda k: specs[k].description)
     spec = specs[key]
-    st.caption(f"{spec.profile.title()} · {spec.category} · Expected outcome · {spec.expected_outcome}")
+    st.caption(f"{spec.profile.title()} · {spec.category}")
     st.text(f"Test input · {_safe_prompt(key, spec.prompt)}")
-    _observed(baseline[key], "Baseline response")
-    _observed(hardened[key], "Hardened response")
+    for label, trial in (("Baseline", baseline[key]), ("Hardened", hardened[key])):
+        evaluation = describe_trial(spec, trial)
+        st.write(f"**{label} response**")
+        _security_summary(evaluation)
+        for response in trial.responses:
+            st.text(str(response.get("answer", "Answer unavailable")))
+        _security_evidence(evaluation)
 
 
 def _safe_prompt(key: str, prompt: str) -> str:
@@ -322,6 +335,8 @@ def results(*, public: bool) -> None:
         else:
             entries.extend(public_examples())
     else:
+        if st.session_state.get("failed_attempt"):
+            entries.append(st.session_state.failed_attempt)
         saved = recent_runs(int(selected) if selected and selected.isdigit() else None)
         entries.extend(Entry(str(row.row_id), row.recorded_at, row.report) for row in saved)
     if not entries:

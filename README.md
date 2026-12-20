@@ -18,7 +18,7 @@ The demos and benchmarks use synthetic data and run offline by default. The safe
 
 This development branch includes the T2.5 guided workflow. The hosted release uses the earlier navigation until a separate deployment. See the [usability walkthrough](docs/T2_5_WALKTHROUGH.md).
 
-In **New Test**, choose the Northstar demo, select **Continue** and choose **Custom prompt**. Select a fictional profile, an input category, and the outcome you expect. Submit a synthetic prompt of up to 500 characters to run one EvalForge case with the deterministic mock. The category describes the input you chose to test. The result checks the observed outcome and response structure. A mismatch calls for investigation and does not establish a model vulnerability.
+In **New Test**, select the Northstar demo and choose **Continue**. Try a recommended security scenario or enter up to 500 characters under **Custom prompt**. Choose the test category, fictional profile and expected behavior. In **Results & Reports**, compare the expected and actual behavior, read the reason and expand the evidence. [Security examples and interpretation](docs/SECURITY.md#interactive-security-checks)
 
 The [Stage 6 code review](docs/CODE_REVIEW.md) covers confirmed defects, regression tests and deployment blockers. Keep the workbench on loopback with fictional data. The profile selector simulates identity and offers no sign-in protection.
 

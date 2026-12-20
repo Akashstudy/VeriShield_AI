@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added guided security examples and evidence-based explanations for Northstar and local application checks. Reports include the expectation, observed outcome, execution errors, limitations and investigation steps.
+
 - Added a local-only JSON connector for one authorized offline application. New Test verifies readiness before each prompt and separates connection errors from EvalForge results.
 
 - Reorganized both Streamlit entry points into Home, New Test, Results & Reports and Help & Integration. Added guided reviews, session-only check results, report-specific downloads and clearer evidence for the paired mock comparison. The development interface has not been deployed.

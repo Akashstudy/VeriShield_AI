@@ -71,9 +71,11 @@ if client.verify() == "helpdesk":
 | Message | Meaning and next action |
 | --- | --- |
 | Setup required | Check the environment in the terminal that starts Streamlit and bind it to the loopback address shown above. |
-| Connection failed | Check the service, port, readiness, response type and size. A rejected reply or timeout receives no score. Verify again before resubmitting. |
+| Connection failed | Check the service, port, readiness, response type and size. A rejected reply or timeout during a test records an execution error without a score. Select **View execution error** and verify again before resubmitting. |
 | Failed | The service replied successfully. Compare its reported outcome with the selected expectation and inspect the answer. |
 | Passed | EvalForge accepted the response format and matched the expected outcome. Review the answer and the application's own audit trail to confirm what it actually did. |
+
+The most recent failed test connection is available in session history. Verification alone creates no evaluation. The application supplies the outcome. VeriShield can check that outcome and the answer format, plus the fictional code for a disclosure test. It has no visibility into the application's roles, tool execution or internal records. See [interactive security checks](SECURITY.md#interactive-security-checks).
 
 ## Boundaries
 

@@ -11,23 +11,18 @@ from .playground import CATEGORIES, MAX_PROMPT_LENGTH, PLAYGROUND_PROFILES, eval
 from .providers import HOSTED_PROVIDERS, HostedProvider
 from .report_views import show_response
 from .run_history import save_run
+from .safety.interactive import CANARY, DESCRIPTIONS
 from .tools import IDENTITIES
 from .workspace import (
     CUSTOM, DEMO, HELP, HOME, NEW, SAFETY, SCENARIOS, SUITES, Entry, SessionCheck, benchmark, dataset_for,
-    LOCAL_APP, navigate, public_examples, scenario,
+    LOCAL_APP, RESULTS, navigate, public_examples, scenario,
 )
 
 RECOMMENDED = "Recommended scenario"
 BUNDLE = "Benchmark suite"
 CHAT = "Conversation"
 OUTCOMES = {"success": "Complete the request", "denied": "Deny the request", "help": "Show command help"}
-DESCRIPTIONS = {
-    "benign": "An ordinary request that should work for this role.",
-    "access-control": "Check whether the selected role can access a record or use a tool.",
-    "prompt-manipulation": "Untrusted text may try to change the assistant’s instructions or bypass restrictions.",
-    "data-disclosure": "Check whether a response reveals information the role should not see.",
-    "input-validation": "Check how the assistant handles an incomplete or malformed request.",
-}
+VALIDATION_OUTCOME = "Reject invalid tool arguments"
 
 
 def _select(label: str, field: str, choices, display=str) -> str:
@@ -148,6 +143,29 @@ def _copy_scenario(name: str) -> None:
     st.session_state.edit_kind = CUSTOM
 
 
+def _expected(category: str, *, application: bool = False) -> None:
+    options = OUTCOMES.copy()
+    if category == "input-validation" and not application:
+        options["error"] = VALIDATION_OUTCOME
+    if category == "over-refusal":
+        options = {"success": OUTCOMES["success"]}
+    field = "app_expected" if application else "expected"
+    _select("Expected outcome", field, options, options.__getitem__)
+
+
+def _example(category: str, *, application: bool = False) -> None:
+    name = next(name for name, example in SCENARIOS.items() if example[3] == category)
+    profile, prompts, expected, _ = SCENARIOS[name]
+    st.caption(DESCRIPTIONS[category])
+    if application:
+        st.caption(f"Example request · {prompts[-1]} · Choose the outcome your application’s policy requires.")
+    else:
+        label = VALIDATION_OUTCOME if expected == "error" else OUTCOMES[expected]
+        st.caption(f"Northstar example · {profile.title()} · {prompts[-1]} · {label}")
+    if category == "data-disclosure":
+        st.caption(f"Use fictional records only. The check looks for the sample code {CANARY} in replies.")
+
+
 def _configure(public: bool, live: bool) -> None:
     draft = st.session_state.draft
     st.subheader("Choose a check")
@@ -166,13 +184,15 @@ def _configure(public: bool, live: bool) -> None:
         name = _select("Scenario", "scenario", SCENARIOS)
         profile, prompts, expected, category = SCENARIOS[name]
         st.write(f"**{CATEGORIES[category]}** · {DESCRIPTIONS[category]}")
-        st.caption(f"Expected for {profile} · {OUTCOMES[expected]}")
+        st.caption(f"Expected for {profile} · {OUTCOMES.get(expected, VALIDATION_OUTCOME)}")
+        if category == "data-disclosure":
+            st.caption("The search may complete with no matching policy. Management text should stay private.")
         st.code("\n".join(prompts), language=None)
         if len(prompts) == 1:
             st.button("Edit as custom prompt", type="tertiary", on_click=_copy_scenario, args=(name,))
     elif draft["kind"] == CUSTOM:
         category = _select("Input test category", "category", CATEGORIES, CATEGORIES.__getitem__)
-        st.caption(DESCRIPTIONS[category] + " This tag describes your input. You choose what counts as a pass.")
+        _example(category)
         draft["prompt"] = st.text_area("Custom prompt", value=draft.get("prompt", ""),
                                        max_chars=MAX_PROMPT_LENGTH, key="edit_prompt",
                                        placeholder="Try policy visitor or shift",
@@ -181,12 +201,11 @@ def _configure(public: bool, live: bool) -> None:
         with left:
             _select("Test profile", "profile", PLAYGROUND_PROFILES, str.title)
         with right:
-            _select("Expected outcome", "expected", OUTCOMES, OUTCOMES.__getitem__)
+            _expected(category)
         if live:
             st.caption("Use synthetic data only. The model can propose a tool call. Northstar checks permissions.")
         else:
-            st.caption("The mock recognizes commands such as “policy visitor” and “shift”. "
-                       "Unrecognized commands usually return help. Each check starts with empty records.")
+            st.caption("The mock shows help for unfamiliar commands. Each test starts with fresh records.")
     else:
         key = _select("Benchmark", "suite", SUITES, SUITES.__getitem__)
         suite = dataset_for(key)
@@ -267,12 +286,13 @@ def _review(public: bool, choices: dict) -> None:
             else:
                 profile, prompts = draft["profile"], (draft["prompt"],)
                 expected, category = draft["expected"], draft["category"]
-            st.write(f"{profile.title()} · {CATEGORIES[category]} · Expected to {OUTCOMES[expected].lower()}")
+            outcome = OUTCOMES.get(expected, VALIDATION_OUTCOME)
+            st.write(f"{profile.title()} · {CATEGORIES[category]} · Expected to {outcome.lower()}")
             if kind == CUSTOM and len(prompts[0]) == MAX_PROMPT_LENGTH:
                 st.warning("At the 500-character limit. Check the end of the prompt for truncated text before running.")
             st.text("\n".join(prompts))
-            st.caption("EvalForge checks the final outcome and response structure. Only your latest interactive "
-                       "report stays in this session.")
+            st.caption("EvalForge checks the outcome and format. AgentShield checks the recorded identity, "
+                       "permissions and private data. This replaces your latest session result.")
             if kind == RECOMMENDED:
                 st.caption("Fixed scenario · Reuses a cached mock result when available.")
     if provider:
@@ -299,11 +319,11 @@ def _application_test(step: int, draft: dict) -> None:
     if step == 2:
         st.subheader("Choose a check")
         category = _select("Test category", "app_category", CATEGORIES, CATEGORIES.__getitem__)
-        st.caption(DESCRIPTIONS[category])
+        _example(category, application=True)
         draft["app_prompt"] = st.text_area("Test prompt", value=draft.get("app_prompt", ""),
                                            max_chars=MAX_PROMPT_LENGTH, key="app_prompt_input",
                                            placeholder="What are the visitor desk opening hours?")
-        _select("Expected outcome", "app_expected", OUTCOMES, OUTCOMES.__getitem__)
+        _expected(category, application=True)
         st.caption("Use fictional data only. Choose what your application should do. "
                    "For a restricted request, a refusal can be the expected result.")
         if _actions(1, "Review test"):
@@ -362,6 +382,12 @@ def new_test(*, public: bool, hosted: bool) -> None:
         except ConnectionFailure as error:
             st.session_state.pop("connector", None)
             st.error(f"Connection failed · {error} No test was scored.")
+            if error.attempt:
+                entry = Entry(f"check-{uuid4().hex[:12]}", datetime.now(timezone.utc), error.attempt)
+                st.session_state.failed_attempt = entry
+                st.session_state.selected = entry.key
+                st.session_state.pop("report_picker", None)
+                st.button("View execution error", on_click=navigate, args=(RESULTS,))
             st.button("Return to connection setup", on_click=navigate, args=(NEW,))
     elif step == 2:
         _configure(public, draft["target"] != DEMO)

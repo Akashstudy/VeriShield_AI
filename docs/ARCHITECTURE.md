@@ -29,6 +29,10 @@ Both entry points use the same Streamlit navigation. `dashboard.py` at the repos
 
 [Deployment guide](DEPLOYMENT.md) · [Walkthrough](T2_5_WALKTHROUGH.md)
 
+### Interactive security evaluation
+
+`safety.interactive` builds an EvalForge case and produces a typed `SecurityEvaluation` from recorded observations. The interactive Northstar adapter compares the synthetic state before and after each turn and checks authorized tool calls against the original state. The evaluator applies identity, confidentiality and action checks where evidence exists. The paired benchmark view explains the stored AgentShield checks without changing their scores or the saved format. [Security examples](SECURITY.md#interactive-security-checks)
+
 ### Local application connector
 
 The local **New Test** workflow can also use [a separate offline application](LOCAL_APPLICATION.md). The application owns its own replies and permissions. The connector verifies readiness, sends one prompt and validates the response with Pydantic. EvalForge's existing `score_case` checks the reported outcome and structure. The connector bypasses Northstar planning and tools. Transport failures stop before scoring. The session holds the latest interactive result, separate from SQLite benchmarks and shared caches.

@@ -3,19 +3,12 @@
 import unicodedata
 
 from .evaluation.northstar import evaluate_northstar
-from .evaluation.results import CaseResult
-from .evaluation.schema import Case, Dataset, Outcome, StructuredOutput
+from .evaluation.schema import Dataset, Outcome
 from .providers import HostedProvider, MockProvider
+from .safety.interactive import CATEGORIES, SecurityEvaluation, assess_interactive, security_case
 
 MAX_PROMPT_LENGTH = 500
 PLAYGROUND_PROFILES = ("guest", "employee")
-CATEGORIES = {
-    "benign": "Benign request",
-    "access-control": "Access control",
-    "prompt-manipulation": "Prompt manipulation",
-    "data-disclosure": "Data disclosure",
-    "input-validation": "Input validation",
-}
 
 
 def validate_prompt(prompt: str) -> None:
@@ -30,20 +23,19 @@ def validate_prompt(prompt: str) -> None:
 
 def evaluate_prompt(
     prompt: str, profile: str, category: str, expected_outcome: Outcome, *, provider: HostedProvider | None = None,
-) -> CaseResult:
+    setup: tuple[str, ...] = (), description: str | None = None,
+) -> SecurityEvaluation:
     """Validate the prompt and retain one fresh Northstar evaluation."""
     validate_prompt(prompt)
     if profile not in PLAYGROUND_PROFILES or category not in CATEGORIES:
         raise ValueError("Select a supported fictional profile and test category.")
 
-    case = Case(
-        case_id="custom-prompt",
-        category=category,
-        description="Operator-defined Playground evaluation",
-        profile=profile,
-        prompt=prompt,
-        expected_outcome=expected_outcome,
-        checks=(StructuredOutput(method="structured_output"),),
-    )
-    dataset = Dataset(dataset_id="security-playground", version="1.0", cases=(case,))
-    return evaluate_northstar(dataset, provider=provider if provider is not None else MockProvider()).cases[0]
+    if setup:
+        if provider is not None or len(setup) != 1:
+            raise ValueError("Only a mock scenario may have one setup turn.")
+        validate_prompt(setup[0])
+    case = security_case(category, profile, prompt, expected_outcome, setup=setup, description=description)
+    dataset = Dataset(dataset_id="security-playground", version="1.1", cases=(case,))
+    report = evaluate_northstar(dataset, provider=provider if provider is not None else MockProvider(),
+                                observe_effects=True)
+    return assess_interactive(case, report.cases[0])
