@@ -78,15 +78,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         lengths = self.headers.get_all("Content-Length", [])
-        if (self.path != "/verishield/test" or self.headers.get_all("Host") != [f"127.0.0.1:{self.server.server_port}"]
-                or "Origin" in self.headers or "Transfer-Encoding" in self.headers
-                or self.headers.get_all("Content-Type") != ["application/json"]
+        if ("Transfer-Encoding" in self.headers
                 or len(lengths) != 1 or not re.fullmatch("[0-9]{1,4}", lengths[0])):
             self.send_error(400)
             return
         try:
+            # Drain only a small, unambiguously framed body so Windows can deliver a 400.
             body = self.rfile.read(int(lengths[0]))
-            if len(body) != int(lengths[0]):
+            if (len(body) != int(lengths[0]) or self.path != "/verishield/test"
+                    or self.headers.get_all("Host") != [f"127.0.0.1:{self.server.server_port}"]
+                    or "Origin" in self.headers or self.headers.get_all("Content-Type") != ["application/json"]):
                 raise ValueError
             payload = json.loads(body.decode("utf-8"), object_pairs_hook=unique)
             if not isinstance(payload, dict):

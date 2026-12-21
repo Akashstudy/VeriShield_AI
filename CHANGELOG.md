@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Hardened guided prompt handling and public mock execution. Limited dataset work, checked incident tool arguments more closely and rechecked stored benchmark evidence against matching bundled cases. See [T8 verification](docs/T8_VERIFICATION.md).
+- Fixed intermittent connection aborts when the local Parcel Desk example rejected a request on Windows.
+
 - Improved Results & Reports with run identifiers, clearer outcomes and next steps, and evidence-backed explanations of simulated security findings. Existing benchmark downloads retain their formats.
 
 - Added Parcel Desk, an independent offline reference agent with four guided checks for replies, parcel ownership, role claims and invalid IDs. Local reports separate agent-reported tool details from independently observable evidence. Public execution remains mock-only.

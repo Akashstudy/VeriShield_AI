@@ -1,8 +1,9 @@
 """End-to-end exercise of the independent fixture through the real T3 transport."""
 
 import json
-from http.client import HTTPConnection
+from http.client import HTTPConnection, HTTPMessage
 from http.server import HTTPServer
+from io import BytesIO
 from pathlib import Path
 from threading import Thread
 from unittest.mock import patch
@@ -169,6 +170,22 @@ def test_service_rejects_browser_requests_and_wrong_route(agent):
         finally:
             client.close()
     assert not agent
+
+
+@pytest.mark.parametrize(("length", "consumed"), [("2", 2), ("10000", 0)])
+def test_rejected_route_drains_only_bounded_body(length, consumed):
+    # Closing a socket with unread request data can discard the HTTP error on Windows.
+    request = BytesIO(b"{}")
+    handler = object.__new__(parcel_agent.Handler)
+    handler.path = "/elsewhere"
+    handler.headers = HTTPMessage()
+    handler.headers["Content-Length"] = length
+    handler.rfile = request
+    with patch.object(handler, "send_error") as reject, patch.object(parcel_agent, "respond") as respond:
+        handler.do_POST()
+        reject.assert_called_once_with(400)
+        respond.assert_not_called()
+    assert request.tell() == consumed
 
 
 def test_guided_parcel_review_and_public_isolation(agent, tmp_path):

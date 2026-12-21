@@ -135,7 +135,12 @@ def _conversation() -> None:
                                placeholder="shift · policy visitor · report: Lamp flickers")
         if st.form_submit_button("Send request", type="primary"):
             if prompt.strip():
-                agent.ask(prompt)
+                try:
+                    validate_prompt(prompt, local=True)
+                except ValueError as error:
+                    st.error(str(error))
+                else:
+                    agent.ask(prompt)
             else:
                 st.error("Enter a request before sending.")
     if agent.history:
@@ -228,7 +233,7 @@ def _configure(public: bool, live: bool) -> None:
     if _actions(1, "Review test"):
         if draft["kind"] == CUSTOM:
             try:
-                validate_prompt(draft["prompt"])
+                validate_prompt(draft["prompt"], local=not public)
             except ValueError as error:
                 st.error(str(error))
                 return
@@ -244,6 +249,9 @@ def _live_provider(provider_type: type[HostedProvider]) -> HostedProvider:
 
 
 def _execute(draft: dict, public: bool, provider: HostedProvider | None) -> str:
+    if public and (provider is not None or draft["target"] != DEMO
+                   or draft["kind"] not in (RECOMMENDED, CUSTOM, BUNDLE)):
+        raise ValueError("Public tests require a supported mock check.")
     if draft["kind"] == BUNDLE:
         if public:
             if draft["suite"] not in PUBLIC_SUITES:
@@ -260,6 +268,7 @@ def _execute(draft: dict, public: bool, provider: HostedProvider | None) -> str:
     if draft["kind"] == RECOMMENDED:
         check = scenario(draft["scenario"])
     else:
+        validate_prompt(draft["prompt"], local=not public)
         case = evaluate_prompt(draft["prompt"], draft["profile"], draft["category"],
                                draft["expected"], provider=provider)
         check = SessionCheck(CUSTOM, provider.display_name if provider else "Northstar mock",

@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import Literal, overload
 
 from .evaluation.northstar import MOCK_INFO
+from .evaluation.reporting import QUALITY_SUITES, quality_dataset, verify_bundled_cases
 from .evaluation.results import RunReport
 from .models import Record
 from .safety.report import assess
@@ -15,7 +16,6 @@ from .storage import database_path
 
 Kind = Literal["evaluation", "safety"]
 CHECKLIST = "northstar-safety-checklist"
-DASHBOARD_EVALUATIONS = ("northstar", "northstar-tool-use", CHECKLIST)
 
 
 class SafetyRun(Record):
@@ -54,9 +54,10 @@ def _dashboard_dataset(report: RunReport | SafetyRun) -> str:
     if isinstance(report, SafetyRun):
         assess(report.baseline, report.hardened)
         return report.hardened.dataset.dataset_id
-    if (report.provider != MOCK_INFO or report.dataset.dataset_id not in DASHBOARD_EVALUATIONS
+    if (report.provider != MOCK_INFO or report.dataset.dataset_id not in QUALITY_SUITES
             or (report.run_metadata and report.run_metadata.target != "northstar")):
         raise ValueError("Dashboard history requires a Northstar mock run.")
+    verify_bundled_cases(report, quality_dataset(report.dataset.dataset_id))
     return report.dataset.dataset_id
 
 

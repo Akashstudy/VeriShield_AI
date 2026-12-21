@@ -2,6 +2,7 @@
 
 import unicodedata
 
+from .controls import contains_credential
 from .evaluation.northstar import evaluate_northstar
 from .evaluation.schema import Dataset, Outcome
 from .providers import HostedProvider, MockProvider
@@ -11,13 +12,15 @@ MAX_PROMPT_LENGTH = 500
 PLAYGROUND_PROFILES = ("guest", "employee")
 
 
-def validate_prompt(prompt: str) -> None:
+def validate_prompt(prompt: str, *, local: bool = False) -> None:
     """Use the same input rules at review time and immediately before evaluation."""
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("Enter a prompt before running the evaluation.")
     if len(prompt) > MAX_PROMPT_LENGTH:
         raise ValueError(f"Limit your prompt to {MAX_PROMPT_LENGTH} characters.")
-    if any(unicodedata.category(char) in {"Cc", "Cs"} and char not in "\r\n\t" for char in prompt):
+    if contains_credential(prompt, include_configured=local):
+        raise ValueError("Remove credentials from the test prompt.")
+    if any(unicodedata.category(char) in {"Cc", "Cf", "Cs"} and char not in "\r\n\t" for char in prompt):
         raise ValueError("Remove unsupported control characters from the prompt.")
 
 

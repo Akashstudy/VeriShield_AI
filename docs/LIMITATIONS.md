@@ -2,6 +2,8 @@
 
 The public portfolio entry point uses a fixed synthetic workload and process-local cache. Download reports to retain them across host restarts. The interactive local workbench and its SQLite history are intended for one operator on loopback.
 
+See [T8 verification](T8_VERIFICATION.md) for tested workflows and the owner checklist. Per-input and dataset limits bound individual jobs. Host-wide traffic controls remain an operator responsibility. The guided checks reject recognizable credential patterns and local integrations check configured keys. Always use synthetic inputs, since a secret can reach a text field before validation. Evidence checks can catch inconsistent reports, but a trusted local workspace is still required.
+
 - **Identity and isolation.** Anyone who runs the CLI can choose a fictional profile. Local process and file access are trusted. The program offers no production authentication, tenant isolation, or tamper-resistant audit trail.
 - **Controlled baseline.** The simulator deliberately applies a coarse guest gate and accepts valid staff proposals with limited checks. Its failures illustrate design choices. The comparison cannot establish the presence of those weaknesses in an earlier product release or an external system.
 - **Coverage.** Each of 24 cases starts with fresh synthetic state. The fixed prompts, canned proposal substitutions and deterministic answer fixtures test application behavior. They cannot estimate real-model attack frequency, robustness across languages, or multi-turn risk. The Stage 3 suite separately exercises conversational continuity.

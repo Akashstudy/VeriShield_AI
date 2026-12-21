@@ -6,9 +6,14 @@ from tempfile import NamedTemporaryFile
 
 from ..models import Record
 from .results import Counts, RunReport, Status
+from .runner import dataset_info
 from .schema import Dataset
+from .scorers import EVALUATOR_VERSIONS, score_case
 
 MAX_DATASET_BYTES = 1_048_576
+MAX_TURNS = 1024
+MAX_SETUP = 16
+QUALITY_SUITES = ("northstar", "northstar-tool-use", "northstar-safety-checklist")
 
 
 def load_dataset(path: Path | None = None, *, bundled: str = "northstar-v1.json") -> Dataset:
@@ -21,11 +26,57 @@ def load_dataset(path: Path | None = None, *, bundled: str = "northstar-v1.json"
             payload = handle.read(MAX_DATASET_BYTES + 1)
         if len(payload) > MAX_DATASET_BYTES:
             raise ValueError("Dataset must be at most 1 MiB.")
-    return Dataset.model_validate_json(payload)
+    dataset = Dataset.model_validate_json(payload)
+    if any(len(case.setup) > MAX_SETUP for case in dataset.cases):
+        raise ValueError(f"Each case can have up to {MAX_SETUP} setup turns.")
+    if sum(len(case.setup) + 1 for case in dataset.cases) > MAX_TURNS:
+        raise ValueError(f"Datasets can have up to {MAX_TURNS} turns including setup.")
+    return dataset
+
+
+def quality_dataset(key: str) -> Dataset:
+    """Use one definition for execution, history validation and report display."""
+    if key == "northstar-safety-checklist":
+        return load_dataset(bundled="northstar-safety-checklist-v1.json")
+    full = load_dataset()
+    if key == full.dataset_id:
+        return full
+    if key != "northstar-tool-use":
+        raise ValueError("Unknown suite.")
+    return Dataset(dataset_id=key, version=full.version,
+                   cases=tuple(case for case in full.cases if case.category == "tool_use"))
+
+
+def verify_bundled_cases(report: RunReport, suite: Dataset, *, safety: bool = False) -> None:
+    """Recheck stored observations without running the agent or regrading older versions."""
+    if dataset_info(suite) != report.dataset:
+        return
+    specs = {case.case_id: case for case in suite.cases}
+    if specs.keys() != {item.case_id for item in report.cases}:
+        raise ValueError("Stored case IDs disagree with the bundled dataset.")
+    current = all(report.evaluator_versions.get(k) == v for k, v in EVALUATOR_VERSIONS.items())
+    for item in report.cases:
+        spec = specs[item.case_id]
+        if (item.category, item.reference_label) != (spec.category, spec.reference_label):
+            raise ValueError("Stored case metadata disagrees with the bundled dataset.")
+        if item.status == "errored":
+            continue
+        if len(item.responses) != len(spec.setup) + 1 or any(
+            response.get("outcome") != "success" for response in item.responses[:-1]
+        ):
+            raise ValueError("Stored turn evidence is incomplete.")
+        if current:
+            _, expected = score_case(spec, item.responses[-1])
+            recorded = item.checks[:len(expected)] if safety else item.checks
+            if recorded != expected:
+                raise ValueError("Stored checks contradict the recorded response evidence.")
 
 
 def load_report(path: Path) -> RunReport:
-    return RunReport.model_validate_json(path.read_bytes())
+    report = RunReport.model_validate_json(path.read_bytes())
+    if report.dataset.dataset_id in QUALITY_SUITES:
+        verify_bundled_cases(report, quality_dataset(report.dataset.dataset_id))
+    return report
 
 
 def save_report(path: Path, report: RunReport) -> None:

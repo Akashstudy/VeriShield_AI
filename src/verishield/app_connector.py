@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 
 from pydantic import ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from .controls import contains_credential, restricted
 from .evaluation.reporting import load_dataset
 from .evaluation.results import CaseResult, ProviderInfo, RunReport
 from .evaluation.runner import run
@@ -34,10 +35,7 @@ class ConnectionFailure(Exception):
 
 
 def _sensitive(text: str) -> bool:
-    known = (os.getenv(name, "").strip() for name in ("OPENAI_API_KEY", "GEMINI_API_KEY"))
-    return any(key and key in text for key in known) or bool(
-        re.search(r"sk-[A-Za-z0-9_-]{8,}|AIza[\w-]{12,}|Bearer\s+\S+|NS-PRIVATE-", text, re.IGNORECASE)
-    )
+    return restricted(text) or contains_credential(text, include_configured=True)
 
 
 class Contract(Record):

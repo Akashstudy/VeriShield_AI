@@ -2,6 +2,7 @@
 
 import csv
 import io
+from datetime import timezone
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import streamlit as st
@@ -392,7 +393,8 @@ def _benchmark_metadata(report: RunReport | SafetyRun) -> None:
 def _run_identity(run: RunReport, label: str = "Run") -> None:
     metadata = run.run_metadata
     if metadata:
-        st.caption(f"{label} ID {metadata.run_id} · Finished {metadata.finished_at:%d %b %Y, %H:%M:%S} UTC")
+        finished = metadata.finished_at.astimezone(timezone.utc)
+        st.caption(f"{label} ID {metadata.run_id} · Finished {finished:%d %b %Y, %H:%M:%S} UTC")
     else:
         st.caption(f"{label} ID unavailable in this older report. Use the report ID to identify this copy.")
 

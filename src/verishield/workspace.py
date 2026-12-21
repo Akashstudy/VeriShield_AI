@@ -8,7 +8,7 @@ import streamlit as st
 
 from .app_connector import ApplicationResult
 from .evaluation.northstar import evaluate_northstar
-from .evaluation.reporting import load_dataset
+from .evaluation.reporting import quality_dataset
 from .evaluation.results import RunReport
 from .evaluation.runner import Progress
 from .evaluation.schema import Dataset
@@ -68,15 +68,7 @@ def try_demo() -> None:
 def dataset_for(key: str) -> Dataset:
     if key == SAFETY:
         return SUITE
-    if key == CHECKLIST:
-        return load_dataset(bundled="northstar-safety-checklist-v1.json")
-    full = load_dataset()
-    if key == FULL:
-        return full
-    if key != TOOLS:
-        raise ValueError("Unknown suite.")
-    return Dataset(dataset_id=TOOLS, version=full.version,
-                   cases=tuple(case for case in full.cases if case.category == "tool_use"))
+    return quality_dataset(key)
 
 
 def benchmark(key: str, *, progress: Progress | None = None) -> RunReport | SafetyRun:

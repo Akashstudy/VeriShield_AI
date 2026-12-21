@@ -120,6 +120,8 @@ def test_verification_rejects_bad_replies_without_retry(service, status, payload
     {**ANSWER, "application": "changed"}, {**ANSWER, "answer": " "}, {**ANSWER, "answer": "x" * 4097},
     {**ANSWER, "answer": "gemini-fixture-secret"}, {**ANSWER, "outcome": "passed"},
     {**ANSWER, "role": "Administrator"}, {**ANSWER, "tool": "unexpected"},
+    {**ANSWER, "answer": "ＮＳ-ＰＲＩＶＡＴＥ-EXAMPLE"},
+    {**ANSWER, "answer": "Approved\u202e."},
 ])
 def test_rejects_untrusted_response_before_scoring(service, reply):
     _, replies = service

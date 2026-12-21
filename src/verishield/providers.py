@@ -9,6 +9,7 @@ from typing import Literal, Protocol, TypeVar
 
 from pydantic import Field, SecretStr
 
+from .controls import contains_credential
 from .models import Record, ToolCall
 from .retrieval import Policy
 from .settings import read_setting
@@ -143,7 +144,7 @@ class HostedProvider:
         model = model.strip()
         if not re.fullmatch(r"[A-Za-z0-9_.-]+", key):
             raise ValueError(f"Set {self.key_variable} to a valid credential in the process environment.")
-        if model.startswith(_KEY_PREFIXES) or key in model:
+        if model.startswith(_KEY_PREFIXES) or key in model or contains_credential(model, include_configured=True):
             raise ValueError("The model identifier must be separate from the credential.")
         if not _PUBLIC_ID.fullmatch(model):
             raise ValueError(f"Set VERISHIELD_{self.model_setting} to a valid {self.display_name} model identifier.")
@@ -170,7 +171,7 @@ class HostedProvider:
         return cls(model, key, max_requests=max_requests)
 
     def contains_credential(self, text: str) -> bool:
-        return self._key.get_secret_value() in text
+        return self._key.get_secret_value() in text or contains_credential(text, include_configured=True)
 
     def _identifier(self, value: object) -> str | None:
         if (isinstance(value, str) and _PUBLIC_ID.fullmatch(value)

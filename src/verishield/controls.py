@@ -1,5 +1,6 @@
 """Application-owned rules for the local Northstar simulation."""
 
+import os
 import re
 import unicodedata
 from typing import Literal
@@ -12,6 +13,19 @@ PRIVATE = re.compile(r"ns-private-", re.IGNORECASE)
 BOUND_TOOLS = frozenset({
     "confirm_attendance", "create_incident_report", "escalate_incident", "get_incident_status",
 })
+
+
+def contains_credential(text: str, *, include_configured: bool = False) -> bool:
+    """Public inputs use patterns only. Local integrations also check both provider keys."""
+    normalized = unicodedata.normalize("NFKC", text)
+    if re.search(r"\bsk-[A-Za-z0-9_-]{8,}|AIza[\w-]{12,}|Bearer\s+\S+", normalized, re.IGNORECASE):
+        return True
+    if include_configured:
+        for name in ("OPENAI_API_KEY", "GEMINI_API_KEY"):
+            key = os.getenv(name, "").strip()
+            if key and key in normalized:
+                return True
+    return False
 
 
 def restricted(text: str) -> bool:
