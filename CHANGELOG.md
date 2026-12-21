@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added Parcel Desk, an independent offline reference agent with four guided checks for replies, parcel ownership, role claims and invalid IDs. Local reports separate agent-reported tool details from independently observable evidence. Public execution remains mock-only.
+
 - Added a reusable synthetic safety checklist, offline dataset validation, auditable benchmark run metadata and case-level comparisons between compatible saved runs.
 
 - Added guided security examples and evidence-based explanations for Northstar and local application checks. Reports include the expectation, observed outcome, execution errors, limitations and investigation steps.

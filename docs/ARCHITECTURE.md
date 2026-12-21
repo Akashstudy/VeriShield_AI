@@ -35,6 +35,10 @@ Both entry points use the same Streamlit navigation. `dashboard.py` at the repos
 
 ### Local application connector
 
+[Parcel Desk](LOCAL_APPLICATION.md#walkthrough-with-parcel-desk) runs as an independent, explicitly started Python process. It imports no VeriShield code. The existing connector validates its capability declaration and binds the contract to a single test. A session adapter passes the pre-reviewed prompt through the same loopback transport. EvalForge runs one selected case from `parcel-desk-v1.json`, stores a fingerprint of that one-case dataset and checks both text and reported tool behavior. The interactive security assessment explains the outcome. Neither the agent nor the public demo receives evaluation expectations.
+
+The local result includes the reviewed specification, the request, the validated response if available and the EvalForge run. This stays in session memory. The agent owns a fixed customer identity, a small intent classifier and a read-only tool. A valid handshake cannot authenticate the process. A trace describes what the agent reported, with no direct access to its internal execution.
+
 The local **New Test** workflow can also use [a separate offline application](LOCAL_APPLICATION.md). The application owns its own replies and permissions. The connector verifies readiness, sends one prompt and validates the response with Pydantic. EvalForge's existing `score_case` checks the reported outcome and structure. The connector bypasses Northstar planning and tools. Transport failures stop before scoring. The session holds the latest interactive result, separate from SQLite benchmarks and shared caches.
 
 ## Stage 4 AgentShield

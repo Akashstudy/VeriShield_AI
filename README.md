@@ -47,6 +47,8 @@ Open the local URL printed by Streamlit, normally `http://127.0.0.1:8501`. The d
 
 ## Test an application on your computer
 
+Try [Parcel Desk](docs/LOCAL_APPLICATION.md#walkthrough-with-parcel-desk), a separate offline agent with a read-only parcel lookup. Start it with `python examples/parcel_agent.py` in a separate terminal. Follow the walkthrough to connect, verify its capabilities and choose one of four synthetic checks. EvalForge compares both the reply and the agent-reported tool details. This path requires no hosted model or key.
+
 The local workbench supports one authorized, offline application through a fixed JSON interface.
 Set `VERISHIELD_APP_ENDPOINT` before starting the workbench on `127.0.0.1`. Choose **New Test → Local application → Verify connection**. Check the application name, choose a test category and review a fictional prompt. A successful connection lets EvalForge compare the application’s reported outcome with your expectation.
 

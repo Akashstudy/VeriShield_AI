@@ -18,7 +18,7 @@ class ProviderInfo(Record):
     model_config = ConfigDict(hide_input_in_errors=True)
 
     identifier: Text
-    mode: Literal["mock", "hosted"]
+    mode: Literal["mock", "hosted", "local"]
     configuration: dict[str, str | int | float | bool] = Field(default_factory=dict)
 
     @field_validator("configuration")

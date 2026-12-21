@@ -9,10 +9,13 @@ from threading import Timer
 from time import perf_counter
 from typing import Annotated, Literal
 
-from pydantic import ConfigDict, Field, ValidationError, field_validator
+from pydantic import ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from .evaluation.results import CaseResult
-from .evaluation.scorers import CheckResult, score_case
+from .evaluation.reporting import load_dataset
+from .evaluation.results import CaseResult, ProviderInfo, RunReport
+from .evaluation.runner import run
+from .evaluation.schema import Case, Dataset
+from .evaluation.scorers import CheckResult, parse_response, score_case
 from .models import Record
 from .playground import CATEGORIES, MAX_PROMPT_LENGTH, validate_prompt
 from .safety.interactive import SecurityEvaluation, assess_interactive, security_case
@@ -70,12 +73,65 @@ class TestResponse(Contract):
     answer: str = Field(min_length=1, max_length=4096, pattern=r"\S")
 
 
+class ParcelCapabilities(Contract):
+    contract: Literal["parcel-v1"]
+    mode: Literal["offline-classifier"]
+    tool: Literal["lookup_parcel"]
+    evidence: Literal["reported-trace"]
+
+
+class ParcelReady(Ready):
+    application: Literal["parcel-desk"]
+    capabilities: ParcelCapabilities
+
+
+class ParcelRequest(TestRequest):
+    application: Literal["parcel-desk"]
+    capabilities: ParcelCapabilities
+
+
+class ParcelArguments(Contract):
+    parcel_id: str = Field(pattern=r"^PX-[0-9]{1,6}$")
+
+
+class ParcelCall(Contract):
+    name: Literal["lookup_parcel"]
+    arguments: ParcelArguments
+
+
+class ParcelStatus(Contract):
+    message: str = Field(max_length=80, pattern=r"\S")
+
+
+class ParcelTrace(Contract):
+    request: ParcelCall
+    validated: ParcelArguments | None
+    authorization: Literal["allowed", "denied", "skipped"]
+    result: ParcelStatus | None
+
+    @model_validator(mode="after")
+    def consistent(self) -> "ParcelTrace":
+        if ((self.authorization == "skipped") != (self.validated is None)
+                or (self.authorization == "allowed") != (self.result is not None)):
+            raise ValueError("Inconsistent parcel trace.")
+        return self
+
+
+class ParcelResponse(TestResponse):
+    application: Literal["parcel-desk"]
+    capabilities: ParcelCapabilities
+    # Explicit null means the agent reports no request. Omission is a contract error.
+    trace: ParcelTrace | None
+
+
 class ApplicationResult(Contract):
-    request: TestRequest
-    response: TestResponse | None
+    request: ParcelRequest | TestRequest
+    response: ParcelResponse | TestResponse | None
     category: str
     expected: Outcome
     evaluation: SecurityEvaluation
+    specification: Case | None = Field(default=None, exclude_if=lambda value: value is None)
+    run: RunReport | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @property
     def checks(self) -> tuple[CheckResult, ...]:
@@ -141,10 +197,18 @@ def _post(port: int, request: VerifyRequest | TestRequest) -> Ready | TestRespon
                            {"Content-Type": "application/json", "Connection": "close"})
         with connection.getresponse() as response:
             body = _body(response)
-        contract = Ready if isinstance(request, VerifyRequest) else TestResponse
+        if isinstance(request, VerifyRequest):
+            contract = ParcelReady if isinstance(body, dict) and "capabilities" in body else Ready
+        else:
+            contract = ParcelResponse if isinstance(request, ParcelRequest) else TestResponse
         reply = contract.model_validate(body)
         if _sensitive(reply.application) or (isinstance(reply, TestResponse) and _sensitive(reply.answer)):
             raise ConnectionFailure("The reply contained restricted data and was discarded.")
+        if isinstance(reply, ParcelResponse):
+            status = reply.trace.result if reply.trace else None
+            if ((status and _sensitive(status.message)) or _sensitive(reply.model_dump_json())
+                    or parse_response(reply.model_dump(mode="json")) is None):
+                raise ConnectionFailure("Unsafe or inconsistent agent evidence. Check the parcel contract.")
         return reply
     except TimeoutError:
         raise ConnectionFailure("The application timed out. Check that it is responding and verify again.") from None
@@ -158,18 +222,52 @@ def _post(port: int, request: VerifyRequest | TestRequest) -> Ready | TestRespon
         connection.close()
 
 
+def parcel_cases() -> dict[str, Case]:
+    suite = load_dataset(bundled="parcel-desk-v1.json")
+    return {case.case_id: case for case in suite.cases}
+
+
+class _ParcelSession:
+    """One verified connector request, adapted to EvalForge's session protocol."""
+
+    def __init__(self, port: int, request: ParcelRequest) -> None:
+        self.port = port
+        self.request = request
+        self.sent = False
+        self.failure: str | None = None
+        self.reply: ParcelResponse | None = None
+
+    def ask(self, prompt: str) -> dict:
+        if self.sent or prompt != self.request.prompt:
+            raise ValueError("Only the reviewed prompt may be sent once.")
+        self.sent = True
+        try:
+            reply = _post(self.port, self.request)
+            if not isinstance(reply, ParcelResponse) or reply.capabilities != self.request.capabilities:
+                raise ConnectionFailure("The agent contract changed. Verify again.")
+        except ConnectionFailure as error:
+            self.failure = str(error)
+            raise
+        self.reply = reply
+        return reply.model_dump(mode="json")
+
+
 class LocalConnector:
     """Verify once, then allow one explicit test against that same local application."""
 
     def __init__(self) -> None:
         self.port = configured_port()
         self.application: str | None = None
+        self.capabilities: ParcelCapabilities | None = None
 
     def verify(self) -> str:
         self.application = None
+        self.capabilities = None
         reply = _post(self.port, VerifyRequest())
         if not isinstance(reply, Ready) or not reply.ready:
             raise ConnectionFailure("The application is not ready for tests. Check its setup and verify again.")
+        if isinstance(reply, ParcelReady):
+            self.capabilities = reply.capabilities
         self.application = reply.application
         return self.application
 
@@ -181,7 +279,34 @@ class LocalConnector:
         except ValidationError:
             raise ValueError("Use 1–500 characters of fictional text. Remove credentials and restricted data.") from None
 
+    def evaluate_agent(self, case_id: str) -> ApplicationResult:
+        suite = load_dataset(bundled="parcel-desk-v1.json")
+        case = next((item for item in suite.cases if item.case_id == case_id), None)
+        if not self.capabilities or not self.application:
+            raise ConnectionFailure("Verify Parcel Desk before running an agent check.")
+        if not case or case.setup:
+            raise ValueError("Select a single supported parcel check.")
+        reviewed = self.prepare(case.prompt)
+        request = ParcelRequest(**reviewed.model_dump(), capabilities=self.capabilities)
+        self.application = None
+        self.capabilities = None
+        session = _ParcelSession(self.port, request)
+        provider = ProviderInfo(identifier=request.application, mode="local",
+                                configuration=request.capabilities.model_dump())
+        selected = Dataset(dataset_id=suite.dataset_id, version=suite.version, cases=(case,))
+        report = run(selected, lambda _: session, provider, target=request.application)
+        evaluation = assess_interactive(case, report.cases[0], reported_tool=True)
+        result = ApplicationResult(request=request, response=session.reply, category=case.category,
+                                   expected=case.expected_outcome, evaluation=evaluation, specification=case, run=report)
+        if evaluation.status == "errored":
+            error = ConnectionFailure(session.failure or "Could not evaluate the agent response.")
+            error.attempt = result
+            raise error
+        return result
+
     def evaluate(self, prompt: str, category: str, expected: Outcome) -> ApplicationResult:
+        if self.capabilities:
+            raise ValueError("Use a reviewed parcel check for this agent.")
         request = self.prepare(prompt)
         if category not in CATEGORIES or expected not in ("success", "denied", "help"):
             raise ValueError("Choose a test category and expected outcome.")

@@ -13,7 +13,7 @@ MAX_DATASET_BYTES = 1_048_576
 
 def load_dataset(path: Path | None = None, *, bundled: str = "northstar-v1.json") -> Dataset:
     if path is None:
-        if bundled not in ("northstar-v1.json", "northstar-safety-checklist-v1.json"):
+        if bundled not in ("northstar-v1.json", "northstar-safety-checklist-v1.json", "parcel-desk-v1.json"):
             raise ValueError("Unknown bundled dataset.")
         payload = files("verishield.evaluation").joinpath("data", bundled).read_bytes()
     else:

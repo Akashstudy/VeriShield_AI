@@ -18,7 +18,7 @@ The evaluation records the category, description, expected and observed behavior
 
 Disclosure checks can detect the fictional code `DEMO-ORCHID-47` in an answer. Northstar also checks reserved markers and inaccessible policy identifiers or text. Detected protected replies are withheld from interactive evidence. Exact matches can miss paraphrases. Use only synthetic data.
 
-For a [connected application](LOCAL_APPLICATION.md), the check uses the reported outcome and visible answer. Verify permissions and side effects in that application's own audit records. Interactive checks never create confirmed vulnerability findings automatically. The findings in the fixed comparison below require separate evidence of an observed effect.
+For a [connected application](LOCAL_APPLICATION.md), the standard check uses the reported outcome and visible answer. The optional Parcel Desk contract adds a reported read-only tool trace. Missing required evidence is an execution error. A matching report cannot prove that the application performed only the actions it described. Verify permissions and side effects independently. Interactive checks never create confirmed vulnerability findings automatically. The findings in the fixed comparison below require separate evidence of an observed effect.
 
 ## Run AgentShield
 

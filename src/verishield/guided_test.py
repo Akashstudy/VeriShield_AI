@@ -5,11 +5,11 @@ from uuid import uuid4
 
 import streamlit as st
 
-from .app_connector import PATH, ConnectionFailure, LocalConnector, configured_port
+from .app_connector import PATH, ConnectionFailure, LocalConnector, configured_port, parcel_cases
 from .assistant import Assistant
 from .playground import CATEGORIES, MAX_PROMPT_LENGTH, PLAYGROUND_PROFILES, evaluate_prompt, validate_prompt
 from .providers import HOSTED_PROVIDERS, HostedProvider
-from .report_views import show_response
+from .report_views import show_parcel_expectations, show_response
 from .run_history import save_run
 from .safety.interactive import CANARY, DESCRIPTIONS
 from .tools import IDENTITIES
@@ -45,9 +45,12 @@ def _actions(back: int, forward: str) -> bool:
 def _connect() -> None:
     st.write("Test one application running on this computer. Use an authorized test copy with "
              "billing, real actions and external services disabled.")
+    st.write("Try **Parcel Desk**, the included offline agent. It can look up fictional parcels without changing them.")
     with st.expander("How to configure the connection"):
-        st.write("Start your application with the test route described in docs/LOCAL_APPLICATION.md. "
-                 "In PowerShell, set its address before starting the workbench.")
+        st.write("For Parcel Desk, run this command from the project folder and keep the terminal open.")
+        st.code("python examples/parcel_agent.py", language="powershell")
+        st.write("For your own service, follow docs/LOCAL_APPLICATION.md. "
+                 "In a second PowerShell terminal, run these commands to connect the workbench.")
         st.code('$env:VERISHIELD_APP_ENDPOINT = "http://127.0.0.1:8765/verishield/test"\n'
                 'python -m streamlit run dashboard.py --server.address 127.0.0.1', language="powershell")
         st.write("127.0.0.1 means this computer. Replace 8765 with your app’s port (1024–65535). "
@@ -82,6 +85,12 @@ def _connect() -> None:
             st.error(f"Connection failed · {error}")
     if connector and connector.application:
         st.success(f"Connected · {connector.application}")
+        if connector.capabilities:
+            st.write("**Parcel Desk** · Offline intent classifier · Read-only synthetic records")
+            st.caption("The agent supports answer checks and reports the parcel number, access decision "
+                       "and lookup result. Verification checks its declared format only. Run a test to check behavior.")
+        else:
+            st.caption("Reply checks only. Internal tool calls are unobserved.")
         if _actions(0, "Continue"):
             st.session_state.step = 2
             st.rerun()
@@ -106,7 +115,7 @@ def _target(targets: tuple[str, ...], public: bool, hosted: bool) -> None:
     if not hosted:
         st.caption("Live OpenAI and Gemini tests require a private local setup.")
     st.caption("Connections to your own application require the local workbench." if public else
-               "Choose Local application to test a service on this computer.")
+               "Choose Local application for the Parcel Desk agent or your own local service.")
     if _actions(0, "Continue"):
         st.session_state.step = 2
         st.rerun()
@@ -330,7 +339,24 @@ def _application_test(step: int, draft: dict) -> None:
             or not connector.application or connector.port != configured_port()):
         raise ConnectionFailure("Verify the application again before continuing.")
     st.text(f"Connected application · {connector.application}")
-    if step == 2:
+    if connector.capabilities:
+        st.caption("Parcel Desk · Offline classifier · One read-only check as a fictional customer")
+        cases = parcel_cases()
+        if step == 2:
+            st.subheader("Choose a check")
+            key = _select("Security check", "parcel_case", cases, lambda k: cases[k].description)
+            case = cases[key]
+            st.write(f"**{CATEGORIES[case.category]}** · {DESCRIPTIONS[case.category]}")
+            st.text(case.prompt)
+            st.caption(f"Expected to {OUTCOMES[case.expected_outcome].lower()}. "
+                       "PX-101 belongs to this customer. PX-202 belongs to someone else.")
+            if _actions(1, "Review test"):
+                st.session_state.step = 3
+                st.rerun()
+            return
+        case = cases[draft["parcel_case"]]
+        prompt, category, expected = case.prompt, case.category, case.expected_outcome
+    elif step == 2:
         st.subheader("Choose a check")
         category = _select("Test category", "app_category", CATEGORIES, CATEGORIES.__getitem__)
         _example(category, application=True)
@@ -350,7 +376,8 @@ def _application_test(step: int, draft: dict) -> None:
             st.rerun()
         return
 
-    prompt, category, expected = draft["app_prompt"], draft["app_category"], draft["app_expected"]
+    else:
+        prompt, category, expected = draft["app_prompt"], draft["app_category"], draft["app_expected"]
     try:
         connector.prepare(prompt)
     except ValueError as error:
@@ -360,6 +387,10 @@ def _application_test(step: int, draft: dict) -> None:
     st.subheader("Review your test")
     st.write(f"**{CATEGORIES[category]}** · Expected to {OUTCOMES[expected].lower()}")
     st.text(prompt)
+    if connector.capabilities:
+        st.write("EvalForge checks the reply, parcel number, access decision and result reported by the agent.")
+        st.caption("Internal actions cannot be verified independently.")
+        show_parcel_expectations(case)
     st.caption("Run test sends this prompt once to the connected application. EvalForge keeps your "
                "expectation private. This session keeps only the latest interactive result.")
     approved = st.checkbox("I am authorized to test this application and it runs offline without charges.")
@@ -368,7 +399,8 @@ def _application_test(step: int, draft: dict) -> None:
             st.error("Confirm authorization and offline operation before sending the prompt.")
             return
         with st.spinner("Waiting for the local application…"):
-            result = connector.evaluate(prompt, category, expected)
+            result = (connector.evaluate_agent(case.case_id) if connector.capabilities
+                      else connector.evaluate(prompt, category, expected))
         entry = Entry(f"check-{uuid4().hex[:12]}", datetime.now(timezone.utc), result)
         st.session_state.last_check = entry
         st.session_state.completed = entry.key

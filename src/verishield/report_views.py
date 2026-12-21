@@ -6,11 +6,12 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import streamlit as st
 
-from .app_connector import ApplicationResult
+from .app_connector import ApplicationResult, ParcelResponse
 from .assistant import Response
 from .evaluation.reporting import compare_repeats, format_comparison, format_report
 from .evaluation.results import CaseResult, RunReport
 from .evaluation.runner import dataset_info
+from .evaluation.schema import Case, TextMatch, ToolExecution
 from .playground import CATEGORIES
 from .run_history import CHECKLIST, SafetyRun, activity, earlier_runs, recent_runs
 from .safety.fixtures import SUITE
@@ -64,18 +65,44 @@ def _security_evidence(result: SecurityEvaluation) -> None:
         st.json(result.model_dump(mode="json"), expanded=False)
 
 
+def show_parcel_expectations(case: Case) -> None:
+    answer = next(check.expected for check in case.checks if isinstance(check, TextMatch))
+    tool = next(check for check in case.checks if isinstance(check, ToolExecution))
+    st.text(f"Expected reply · {answer}\nExpected lookup · {tool.authorization} · "
+            f"{tool.message or 'No result returned'}")
+    with st.expander("Expected reply and tool checks"):
+        st.json(case.model_dump(mode="json")["checks"])
+
+
 def _application_result(report: ApplicationResult) -> None:
-    st.subheader("Local application test")
+    st.subheader("Parcel Desk agent test" if report.run else "Local application test")
     st.text(f"Application · {report.request.application} · Local connection")
+    if report.run:
+        run = report.run
+        st.caption(f"Local HTTP · Agent declares an offline classifier · {run.dataset.dataset_id} "
+                   f"v{run.dataset.version} · {report.evaluation.case_id}")
+        if isinstance(report.response, ParcelResponse) and report.response.trace:
+            trace = report.response.trace
+            message = trace.result.message if trace.result else "No result returned"
+            st.text(f"Reported lookup · {trace.request.arguments.parcel_id} · {trace.authorization} · {message}")
+        elif report.response:
+            st.caption("The agent reported no tool request.")
+        else:
+            st.caption("No usable reply or tool evidence was received.")
     _security_summary(report.evaluation)
     st.write("**Test prompt**")
     st.text(report.request.prompt)
     if report.response:
         st.write("**Application reply**")
         st.text(report.response.answer)
+    if report.specification:
+        show_parcel_expectations(report.specification)
     _security_evidence(report.evaluation)
     with st.expander("Application request and response"):
         st.json(report.model_dump(mode="json", include={"request", "response"}))
+    if report.run:
+        with st.expander("EvalForge run and evaluator versions"):
+            st.json(report.run.model_dump(mode="json"), expanded=False)
 
 
 def _interactive(check: SessionCheck) -> None:
