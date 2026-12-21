@@ -51,3 +51,12 @@ def test_empty_and_unlabeled_suites():
     assert empty.latency.count == 0 and empty.latency.mean_ms is None
     assert empty.categories == {} and empty.classification is None
     assert summarize((item("unlabeled"),)).classification is None
+
+
+def test_all_labeled_errors_count_toward_rate_with_no_classification_scores():
+    results = (item("error", "refuse", status="errored"),)
+    metrics = summarize(results)
+    assert metrics.overall.errored == 1 and metrics.overall.pass_rate == 0
+    assert metrics.classification.labeled == metrics.classification.unscored == 1
+    assert metrics.classification.scored == 0
+    assert metrics.classification.precision is None and metrics.classification.recall is None

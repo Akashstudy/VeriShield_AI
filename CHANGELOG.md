@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a reusable synthetic safety checklist, offline dataset validation, auditable benchmark run metadata and case-level comparisons between compatible saved runs.
+
 - Added guided security examples and evidence-based explanations for Northstar and local application checks. Reports include the expectation, observed outcome, execution errors, limitations and investigation steps.
 
 - Added a local-only JSON connector for one authorized offline application. New Test verifies readiness before each prompt and separates connection errors from EvalForge results.

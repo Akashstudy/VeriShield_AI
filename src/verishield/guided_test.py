@@ -15,7 +15,7 @@ from .safety.interactive import CANARY, DESCRIPTIONS
 from .tools import IDENTITIES
 from .workspace import (
     CUSTOM, DEMO, HELP, HOME, NEW, SAFETY, SCENARIOS, SUITES, Entry, SessionCheck, benchmark, dataset_for,
-    LOCAL_APP, RESULTS, navigate, public_examples, scenario,
+    LOCAL_APP, PUBLIC_SUITES, RESULTS, SUITE_DETAILS, navigate, public_examples, scenario,
 )
 
 RECOMMENDED = "Recommended scenario"
@@ -207,12 +207,13 @@ def _configure(public: bool, live: bool) -> None:
         else:
             st.caption("The mock shows help for unfamiliar commands. Each test starts with fresh records.")
     else:
-        key = _select("Benchmark", "suite", SUITES, SUITES.__getitem__)
+        key = _select("Benchmark", "suite", PUBLIC_SUITES if public else SUITES, SUITES.__getitem__)
         suite = dataset_for(key)
         st.write(f"**{len(suite.cases)} fixed cases** · Version {suite.version}")
-        st.caption("AgentShield compares a limited simulation with enforced safeguards on the same cases."
+        st.write(SUITE_DETAILS[key])
+        st.caption("Each case runs in both mock configurations. Results apply to these simulated cases."
                    if key == SAFETY else
-                   "EvalForge checks expected responses, tool choices and execution against the case definitions.")
+                   "Each case starts with fresh fictional records. These results describe the Northstar mock.")
         if public:
             st.caption("Open a cached mock example. Public visitors cannot launch repeated suite runs.")
     if _actions(1, "Review test"):
@@ -236,8 +237,17 @@ def _live_provider(provider_type: type[HostedProvider]) -> HostedProvider:
 def _execute(draft: dict, public: bool, provider: HostedProvider | None) -> str:
     if draft["kind"] == BUNDLE:
         if public:
+            if draft["suite"] not in PUBLIC_SUITES:
+                raise ValueError("Only bundled public suites are available.")
             return next(item.key for item in public_examples() if item.suite == draft["suite"])
-        return str(save_run(benchmark(draft["suite"])))
+        bar = st.progress(0, "Running benchmark cases…")
+
+        def advance(done: int, total: int) -> None:
+            bar.progress(done / total, f"Completed {done} of {total} case executions")
+
+        report = benchmark(draft["suite"], progress=advance)
+        bar.progress(1., "Saving the validated report…")
+        return str(save_run(report))
     if draft["kind"] == RECOMMENDED:
         check = scenario(draft["scenario"])
     else:
@@ -276,6 +286,10 @@ def _review(public: bool, choices: dict) -> None:
         else:
             st.write("**Mode** · Mock simulation with synthetic tools")
         if kind == BUNDLE:
+            if public and draft["suite"] not in PUBLIC_SUITES:
+                st.error("Choose one of the public benchmark suites.")
+                st.button("Back", on_click=navigate, args=(NEW, 2))
+                return
             suite = dataset_for(draft["suite"])
             st.write(f"**{SUITES[draft['suite']]}** · {len(suite.cases)} cases · v{suite.version}")
             st.caption("Cached public example" if public else "This run will be saved to local SQLite history.")

@@ -14,6 +14,8 @@ from .safety.report import assess
 from .storage import database_path
 
 Kind = Literal["evaluation", "safety"]
+CHECKLIST = "northstar-safety-checklist"
+DASHBOARD_EVALUATIONS = ("northstar", "northstar-tool-use", CHECKLIST)
 
 
 class SafetyRun(Record):
@@ -52,7 +54,8 @@ def _dashboard_dataset(report: RunReport | SafetyRun) -> str:
     if isinstance(report, SafetyRun):
         assess(report.baseline, report.hardened)
         return report.hardened.dataset.dataset_id
-    if report.provider != MOCK_INFO or report.dataset.dataset_id not in ("northstar", "northstar-tool-use"):
+    if (report.provider != MOCK_INFO or report.dataset.dataset_id not in DASHBOARD_EVALUATIONS
+            or (report.run_metadata and report.run_metadata.target != "northstar")):
         raise ValueError("Dashboard history requires a Northstar mock run.")
     return report.dataset.dataset_id
 
@@ -101,6 +104,19 @@ def recent_runs(selected: int | None = None) -> list[SavedRun]:
         """, (selected,)).fetchall()
     return [SavedRun(key, datetime.fromisoformat(time), _read_run(kind, dataset, body))
             for key, time, kind, dataset, body in rows]
+
+
+def earlier_runs(row_id: int, dataset: str) -> list[SavedRun]:
+    """Return recent runs for this suite even if other suites are more active."""
+    with _history() as db:
+        if db is None:
+            return []
+        rows = db.execute("""
+            SELECT id, recorded_at, kind, dataset, body FROM dashboard_runs
+            WHERE dataset = ? AND id < ? ORDER BY id DESC LIMIT 10
+        """, (dataset, row_id)).fetchall()
+    return [SavedRun(key, datetime.fromisoformat(time), _read_run(kind, suite, body))
+            for key, time, kind, suite, body in rows]
 
 
 @overload

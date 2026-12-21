@@ -8,11 +8,11 @@ import streamlit as st
 
 from .app_connector import ApplicationResult
 from .assistant import Response
-from .evaluation.reporting import format_comparison, format_report
+from .evaluation.reporting import compare_repeats, format_comparison, format_report
 from .evaluation.results import CaseResult, RunReport
 from .evaluation.runner import dataset_info
 from .playground import CATEGORIES
-from .run_history import SafetyRun, activity, recent_runs
+from .run_history import CHECKLIST, SafetyRun, activity, earlier_runs, recent_runs
 from .safety.fixtures import SUITE
 from .safety.interactive import OUTCOME_TEXT, SecurityEvaluation, describe_trial
 from .safety.report import assess, markdown
@@ -128,7 +128,8 @@ def _observed(case: CaseResult, label: str) -> None:
 
 def _quality(report: RunReport) -> None:
     totals = report.metrics.overall
-    st.subheader(f"{totals.passed} of {totals.total} quality tests passed")
+    kind = "safety checklist" if report.dataset.dataset_id == CHECKLIST else "quality"
+    st.subheader(f"{totals.passed} of {totals.total} {kind} tests passed")
     st.write(f"**{totals.failed} failed** · **{totals.errored} execution errors** · "
              f"{totals.pass_rate:.1%} passed across all cases, including errors.")
     st.caption("These checks cover the selected mock cases only. Inspect failed or errored cases first.")
@@ -143,8 +144,12 @@ def _quality(report: RunReport) -> None:
                      x_label="Test category", y_label="Number of tests", height=330,
                      color=["#50CDB7", "#F28E89", "#E4BE75"])
         st.dataframe(rows, hide_index=True)
-    with st.expander("Refusal classification and timing"):
-        st.caption("Only scored cases with reference labels contribute to classification. A refusal is positive.")
+    with st.expander("Advanced metrics and timing"):
+        if report.metrics.classification and report.metrics.classification.scored:
+            st.caption("Refusal precision and recall use only scored cases with reference labels. "
+                       "Cases with execution errors count in the overall pass rate.")
+        else:
+            st.caption("Refusal metrics require scored reference labels. This run has none.")
         st.text(format_report(report))
     status = st.selectbox("Case status", ("All", "Passed", "Failed", "Errored"))
     cases = {case.case_id: case for case in report.cases if status == "All" or case.status == status.lower()}
@@ -301,6 +306,58 @@ def _exports(current: Entry, entries: list[Entry]) -> None:
                 _download_files(companion)
 
 
+def _benchmark_metadata(report: RunReport | SafetyRun) -> None:
+    runs = (report.baseline, report.hardened) if isinstance(report, SafetyRun) else (report,)
+    with st.expander("Run details and evaluator settings"):
+        for run in runs:
+            st.text(f"{run.provider.identifier} · {run.provider.mode}")
+            if not run.run_metadata:
+                st.caption("This older report predates run metadata.")
+            st.json(run.model_dump(mode="json", include={"run_metadata", "dataset", "provider",
+                                                         "evaluator_versions"}), expanded=False)
+
+
+def _compare_earlier(entry: Entry) -> None:
+    candidates = earlier_runs(int(entry.key), entry.suite)
+    with st.expander("Compare with an earlier run"):
+        if not candidates:
+            st.caption("Run the same suite again to compare two saved results.")
+            return
+        earlier_id = st.selectbox("Earlier run", [row.row_id for row in candidates],
+                                  key=f"earlier-{entry.key}",
+                                  format_func=lambda key: next(
+                                      f"#{row.row_id} · {row.recorded_at:%d %b %H:%M:%S} UTC"
+                                      for row in candidates if row.row_id == key))
+        earlier = next(row.report for row in candidates if row.row_id == earlier_id)
+        current = entry.report
+        if isinstance(earlier, SafetyRun) and isinstance(current, SafetyRun):
+            pairs = (("Without safeguards", earlier.baseline, current.baseline),
+                     ("With safeguards", earlier.hardened, current.hardened))
+        elif isinstance(earlier, RunReport) and isinstance(current, RunReport):
+            pairs = (("Same suite", earlier, current),)
+        else:
+            st.warning("These reports use different benchmark types.")
+            return
+        try:
+            comparisons = [(label, compare_repeats(before, after)) for label, before, after in pairs]
+        except ValueError as error:
+            st.warning(str(error))
+            return
+        st.caption(f"Earlier run #{earlier_id} → selected run #{entry.key}. A regression is a previous pass "
+                   "that now fails or has an execution error.")
+        for label, comparison in comparisons:
+            delta = comparison.pass_rate_delta
+            st.write(f"**{label}** · {len(comparison.regressions)} regressions · "
+                     f"{len(comparison.improvements)} improvements · {delta * 100:+.1f} percentage points")
+            if comparison.changes:
+                st.dataframe([
+                    {"Case": change.case_id, "Earlier": change.baseline, "Selected": change.candidate}
+                    for change in comparison.changes
+                ], hide_index=True)
+            else:
+                st.caption("No case outcomes changed.")
+
+
 def _activity(entries: list[Entry]) -> None:
     count, recent = activity()
     with st.expander("Local benchmark activity"):
@@ -373,6 +430,9 @@ def results(*, public: bool) -> None:
             _safety(report)
         else:
             _quality(report)
+        if not public:
+            _compare_earlier(entry)
+        _benchmark_metadata(report)
     st.divider()
     st.button("Start another test", type="primary", on_click=navigate, args=(NEW,))
     if not public:

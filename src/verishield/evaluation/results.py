@@ -3,8 +3,9 @@
 from collections import Counter
 from statistics import mean, median
 from typing import Literal, Self
+from uuid import UUID
 
-from pydantic import ConfigDict, Field, JsonValue, field_validator, model_validator
+from pydantic import AwareDatetime, ConfigDict, Field, JsonValue, field_validator, model_validator
 
 from ..models import Record
 from .schema import Identifier, Label, ResponseShape, Text
@@ -163,6 +164,20 @@ def summarize(items: tuple[CaseResult, ...]) -> Metrics:
     )
 
 
+class RunMetadata(Record):
+    run_id: UUID
+    target: Identifier
+    started_at: AwareDatetime
+    finished_at: AwareDatetime
+    evaluator_configuration: dict[str, str]
+
+    @model_validator(mode="after")
+    def validate_times(self) -> Self:
+        if self.finished_at < self.started_at:
+            raise ValueError("Run finish time precedes its start.")
+        return self
+
+
 class RunReport(Record):
     format_version: Literal["1"] = "1"
     dataset: DatasetInfo
@@ -170,6 +185,7 @@ class RunReport(Record):
     evaluator_versions: dict[str, str]
     cases: tuple[CaseResult, ...] = Field(min_length=1)
     metrics: Metrics
+    run_metadata: RunMetadata | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def check_consistency(self) -> Self:

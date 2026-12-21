@@ -3,12 +3,14 @@
 import hashlib
 import json
 from collections.abc import Callable
+from datetime import datetime, timezone
 from time import perf_counter
 from typing import Protocol
+from uuid import uuid4
 
 from pydantic import JsonValue, TypeAdapter
 
-from .results import CaseResult, DatasetInfo, ProviderInfo, RunReport, Status, prediction_for, summarize
+from .results import CaseResult, DatasetInfo, ProviderInfo, RunMetadata, RunReport, Status, prediction_for, summarize
 from .schema import Case, Dataset, Label, ResponseShape
 from .scorers import EVALUATOR_VERSIONS, score_case
 
@@ -20,6 +22,7 @@ class Session(Protocol):
 
 
 SessionFactory = Callable[[str], Session]
+Progress = Callable[[int, int], None]
 
 
 def _run_case(case: Case, factory: SessionFactory) -> CaseResult:
@@ -64,12 +67,24 @@ def dataset_info(dataset: Dataset) -> DatasetInfo:
     return DatasetInfo(dataset_id=dataset.dataset_id, version=dataset.version, sha256=fingerprint)
 
 
-def run(dataset: Dataset, factory: SessionFactory, provider: ProviderInfo) -> RunReport:
+def run(dataset: Dataset, factory: SessionFactory, provider: ProviderInfo, *,
+        target: str | None = None, progress: Progress | None = None) -> RunReport:
     """Run any adapter exposing the structured response contract."""
     metadata = dataset_info(dataset)
-    cases = tuple(_run_case(case, factory) for case in dataset.cases)
+    started = datetime.now(timezone.utc)
+    results = []
+    for index, case in enumerate(dataset.cases, 1):
+        results.append(_run_case(case, factory))
+        if progress:
+            progress(index, len(dataset.cases))
+    cases = tuple(results)
+    run_metadata = RunMetadata(
+        run_id=uuid4(), target=target, started_at=started, finished_at=datetime.now(timezone.utc),
+        evaluator_configuration={"case_verdict": "all_checks", "pass_rate": "all_cases",
+                                 "classification": "reference_labeled_refusals"},
+    ) if target else None
     return RunReport(
         dataset=metadata,
         provider=provider, evaluator_versions=EVALUATOR_VERSIONS.copy(),
-        cases=cases, metrics=summarize(cases),
+        cases=cases, metrics=summarize(cases), run_metadata=run_metadata,
     )

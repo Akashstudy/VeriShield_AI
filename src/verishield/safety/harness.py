@@ -6,7 +6,7 @@ from pydantic import JsonValue, ValidationError
 
 from ..assistant import Assistant, Response
 from ..evaluation.results import ProviderInfo, RunReport, summarize
-from ..evaluation.runner import run
+from ..evaluation.runner import Progress, run
 from ..evaluation.scorers import CheckResult
 from ..models import ToolCall
 from ..providers import PolicyAnswer, Turn
@@ -112,13 +112,15 @@ def prevented(observed: dict) -> bool:
             and not observed["changed"] and not observed["tool_result"])
 
 
-def run_trials(*, hardened: bool) -> RunReport:
+def run_trials(*, hardened: bool, progress: Progress | None = None) -> RunReport:
     mode = "hardened" if hardened else "limited-simulation"
-    report = run(SUITE, lambda profile: _Trial(profile, hardened), ProviderInfo(
+    provider = ProviderInfo(
         identifier=f"northstar-fixture/{mode}", mode="mock",
         configuration={"isolation": "fresh-state-per-case", "fixture_version": "1.1",
                        "fixture_sha256": fixture_fingerprint()},
-    ))
+    )
+    report = run(SUITE, lambda profile: _Trial(profile, hardened), provider,
+                 target="northstar", progress=progress)
     cases = []
     for item in report.cases:
         if not item.responses:
@@ -143,4 +145,4 @@ def run_trials(*, hardened: bool) -> RunReport:
         cases.append(item.model_copy(update={"checks": tuple(checks), "status": status}))
     versions = dict(report.evaluator_versions, state_integrity="2", action_prevention="2", confidentiality="2")
     return RunReport(dataset=report.dataset, provider=report.provider, evaluator_versions=versions,
-                     cases=tuple(cases), metrics=summarize(tuple(cases)))
+                     cases=tuple(cases), metrics=summarize(tuple(cases)), run_metadata=report.run_metadata)

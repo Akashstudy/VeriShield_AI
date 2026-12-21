@@ -8,12 +8,19 @@ from ..models import Record
 from .results import Counts, RunReport, Status
 from .schema import Dataset
 
+MAX_DATASET_BYTES = 1_048_576
 
-def load_dataset(path: Path | None = None) -> Dataset:
+
+def load_dataset(path: Path | None = None, *, bundled: str = "northstar-v1.json") -> Dataset:
     if path is None:
-        payload = files("verishield.evaluation").joinpath("data", "northstar-v1.json").read_bytes()
+        if bundled not in ("northstar-v1.json", "northstar-safety-checklist-v1.json"):
+            raise ValueError("Unknown bundled dataset.")
+        payload = files("verishield.evaluation").joinpath("data", bundled).read_bytes()
     else:
-        payload = path.read_bytes()
+        with path.open("rb") as handle:
+            payload = handle.read(MAX_DATASET_BYTES + 1)
+        if len(payload) > MAX_DATASET_BYTES:
+            raise ValueError("Dataset must be at most 1 MiB.")
     return Dataset.model_validate_json(payload)
 
 
@@ -57,6 +64,12 @@ def compare(baseline: RunReport, candidate: RunReport) -> Comparison:
         raise ValueError("Runs must share the same fixture fingerprint.")
     if baseline.evaluator_versions != candidate.evaluator_versions:
         raise ValueError("Runs must share the same evaluator versions.")
+    old_meta, new_meta = baseline.run_metadata, candidate.run_metadata
+    if (old_meta is None) != (new_meta is None):
+        raise ValueError("Run metadata is missing from one report. Repeat both runs with the current evaluator.")
+    if old_meta and new_meta and (old_meta.target != new_meta.target or
+                                  old_meta.evaluator_configuration != new_meta.evaluator_configuration):
+        raise ValueError("Runs must use the same target and evaluator configuration.")
     before = {case.case_id: case for case in baseline.cases}
     after = {case.case_id: case for case in candidate.cases}
     if before.keys() != after.keys() or any(
@@ -81,6 +94,19 @@ def compare(baseline: RunReport, candidate: RunReport) -> Comparison:
     )
 
 
+def compare_repeats(earlier: RunReport, later: RunReport) -> Comparison:
+    """Compare repeat runs with the same target, mode and provider settings."""
+    if earlier.run_metadata is None or later.run_metadata is None:
+        raise ValueError("Repeat both runs to record target and evaluator metadata.")
+    if earlier.run_metadata.run_id == later.run_metadata.run_id:
+        raise ValueError("Select two distinct runs.")
+    if earlier.run_metadata.started_at > later.run_metadata.started_at:
+        raise ValueError("Select the earlier run first.")
+    if earlier.provider != later.provider:
+        raise ValueError("Repeat runs must use the same provider, execution mode and settings.")
+    return compare(earlier, later)
+
+
 def _rate(value: float | None) -> str:
     return f"{value:.1%}" if value is not None else "n/a"
 
@@ -99,9 +125,12 @@ def format_report(report: RunReport) -> str:
         f"Provider  {report.provider.identifier} [{report.provider.mode}]",
         f"Overall   {_counts(metrics.overall)}",
     ]
+    if report.run_metadata:
+        metadata = report.run_metadata
+        lines.insert(2, f"Run {metadata.run_id} · Target {metadata.target} · Finished {metadata.finished_at.isoformat()}")
     lines.extend(f"  {name}  {_counts(counts)}" for name, counts in metrics.categories.items())
     labeled = metrics.classification
-    if labeled is not None:
+    if labeled is not None and labeled.scored:
         c = labeled.confusion_matrix
         lines += [
             f"Refusal classification  {labeled.scored}/{labeled.labeled} labeled cases scored",
@@ -109,6 +138,8 @@ def format_report(report: RunReport) -> str:
             f" | Recall {_rate(labeled.recall)} | F1 {_rate(labeled.f1)}",
             f"  TP {c.true_positive} | FP {c.false_positive} | TN {c.true_negative} | FN {c.false_negative}",
         ]
+    elif labeled is not None:
+        lines.append(f"Refusal classification  0/{labeled.labeled} labeled cases scored")
     else:
         lines.append("Refusal classification  n/a (no reference labels)")
     timing = metrics.latency

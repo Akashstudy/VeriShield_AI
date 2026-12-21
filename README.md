@@ -41,8 +41,8 @@ Open the local URL printed by Streamlit, normally `http://127.0.0.1:8501`. The d
 
 1. Choose **Try Demo → Review test → Run test**. Northstar answers a guest's visitor policy question. Expand the tool decision to inspect the source and authorization.
 2. Choose **Start another test → Continue → Custom prompt**. Try `shift` as a guest. Expecting success produces a mismatch. Edit the test to expect denial and compare the same response. Use **Conversation** locally for unscored multi-turn requests.
-3. Select **Benchmark suite** as the test type. Choose the full quality suite, tool-use subset or safety comparison. Review and run locally, or open a cached example in the public preview.
-4. In **Results & Reports**, check the target, mode, source, timestamp and ID before inspecting cases or downloading a benchmark. The latest interactive check stays in the session. Local benchmark reports persist in SQLite.
+3. Select **Benchmark suite** as the test type. The local workbench offers everyday tasks, tool use, the AgentShield safety comparison and a short safety checklist. The public preview offers cached mock examples for the first three suites.
+4. In **Results & Reports**, inspect individual cases, download the report or compare a saved benchmark with an earlier run. The latest interactive check stays in the session. Local benchmark reports persist in SQLite.
 5. Open **Help & Integration** for model setup, definitions, the benchmark library and threat model.
 
 ## Test an application on your computer

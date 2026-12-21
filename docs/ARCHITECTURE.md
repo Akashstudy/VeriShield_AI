@@ -56,7 +56,7 @@ flowchart LR
     JSON --> Compare[Compatible run comparison]
 ```
 
-The runner consumes fixture profiles and prompts through a session factory. It passes no expected answers, checks, or reference labels to the agent. The adapter returns JSON-shaped observations. Dataset interpretation, scoring, aggregation, and comparison run independently of the app and authorization implementation. The invoice smoke CLI keeps its original SQLite format. [EvalForge guide](EVALUATION.md)
+The runner consumes fixture profiles and prompts through a session factory. It passes no expected answers, checks, or reference labels to the agent. The adapter returns JSON-shaped observations. Dataset interpretation, scoring, aggregation, and comparison run independently of the app and authorization implementation. Reports carry optional run metadata so older reports remain readable. Repeat comparisons require a matching target, provider configuration, dataset fingerprint and evaluator configuration. The invoice smoke CLI keeps its original SQLite format. [EvalForge guide](EVALUATION.md)
 
 ## Stage 2 operations assistant
 

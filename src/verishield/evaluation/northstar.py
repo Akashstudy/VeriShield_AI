@@ -8,7 +8,7 @@ from ..assistant import Assistant
 from ..providers import MAX_COMPLETION_TOKENS, MAX_RETRIES, HostedProvider, LLMProvider, MockProvider
 from ..tools import DemoState, InvalidRequest, authorized, validate_call
 from .results import ProviderInfo, RunReport
-from .runner import run
+from .runner import Progress, run
 from .schema import Dataset
 
 MOCK_INFO = ProviderInfo(
@@ -42,6 +42,7 @@ class NorthstarSession:
 def evaluate_northstar(
     dataset: Dataset, *, provider: LLMProvider | None = None, info: ProviderInfo | None = None,
     observe_effects: bool = False,
+    progress: Progress | None = None,
 ) -> RunReport:
     """Bind the run label to the adapter before allowing it to execute."""
     if isinstance(provider, HostedProvider):
@@ -60,4 +61,5 @@ def evaluate_northstar(
         raise ValueError("Custom providers require explicit provider metadata.")
     if info is not None and info != actual:
         raise ValueError("Provider metadata conflicts with the selected adapter.")
-    return run(dataset, lambda profile: NorthstarSession(profile, provider, observe_effects=observe_effects), actual)
+    return run(dataset, lambda profile: NorthstarSession(profile, provider, observe_effects=observe_effects),
+               actual, target="northstar", progress=progress)

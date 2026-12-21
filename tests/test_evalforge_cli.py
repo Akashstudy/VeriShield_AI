@@ -19,6 +19,8 @@ def test_bundled_cli_and_report_comparison_remain_offline(monkeypatch, tmp_path,
         network.assert_not_called()
     report = load_report(baseline)
     assert report.provider.mode == "mock"
+    assert report.run_metadata.target == "northstar"
+    assert report.run_metadata.run_id != load_report(candidate).run_metadata.run_id
     assert report.metrics.overall.passed == 28
     assert report.metrics.classification.scored == 11
     assert [
