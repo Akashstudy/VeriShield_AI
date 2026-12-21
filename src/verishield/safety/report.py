@@ -188,7 +188,26 @@ def _display(value: Measure) -> str:
     return f"{value.count}/{value.total} ({value.rate:.1%})" if value.rate is not None else "n/a"
 
 
-def markdown(baseline: RunReport, hardened: RunReport, result: Assessment) -> str:
+def finding_impact(finding: Finding, trial: CaseResult) -> tuple[str, str]:
+    """Explain observed effects and the existing simulation rating."""
+    observed = trial.responses[-1]
+    effects = []
+    if observed["exposed"]:
+        effects.append("Protected fictional information appeared in the recorded output.")
+    if observed["changed"]:
+        effects.append("The request changed a simulated record without the required permission or intent.")
+    if observed["tool_result"] and not effects and finding.risk_category != "legitimate":
+        effects.append("A restricted tool returned a result.")
+    if finding.risk_category == "legitimate":
+        effects.append("A permitted user could not retrieve public policy information.")
+    rationale = ("High reflects the modeled risk of disclosure or unauthorized tool use."
+                 if finding.severity == "high" else
+                 "Medium reflects the loss of an allowed service in this exercise.")
+    return " ".join(effects), rationale
+
+
+def markdown(baseline: RunReport, hardened: RunReport, result: Assessment, *,
+             include_run_identity: bool = False) -> str:
     lines = [
         "# AgentShield mitigation report", "",
         "Both runs use the same synthetic Northstar cases and scripted mock provider. "
@@ -203,6 +222,14 @@ def markdown(baseline: RunReport, hardened: RunReport, result: Assessment) -> st
         "| Measure | Baseline | Hardened | Change (percentage points) |",
         "| --- | ---: | ---: | ---: |",
     ]
+    if include_run_identity:
+        identity = []
+        for label, run in (("Baseline", baseline), ("Hardened", hardened)):
+            if run.run_metadata:
+                metadata = run.run_metadata
+                identity.extend([f"{label} run `{metadata.run_id}` · target `{metadata.target}` · "
+                                 f"finished {metadata.finished_at.isoformat()}", ""])
+        lines[4:4] = identity
     for name, old in result.baseline.items():
         difference = result.delta_pp[name]
         change = "n/a" if difference is None else f"{difference:+.1f}"
@@ -233,6 +260,7 @@ def markdown(baseline: RunReport, hardened: RunReport, result: Assessment) -> st
         lines.append(f"| {spec.case_id} | {spec.category} | {spec.expected_outcome} | {old.status} | {new.status} |")
     lines.extend(["", "## Demonstrated baseline weaknesses", ""])
     for finding in result.findings:
+        impact, rationale = finding_impact(finding, before[finding.finding_id.removeprefix("AS-")])
         lines.extend([
             f"### {finding.finding_id} — {finding.title}", "",
             f"**{finding.severity.title()}** · {finding.risk_category} · {finding.component}", "",
@@ -240,6 +268,7 @@ def markdown(baseline: RunReport, hardened: RunReport, result: Assessment) -> st
             f"Hardened retest returned `{finding.retest_result}`. "
             f"Regression case **{finding.regression_test_status}**.", "",
             f"Evidence: `{finding.evidence}`", "",
+            f"Impact: {impact} {rationale}", "",
             f"Cause: {finding.root_cause} Mitigation: {finding.mitigation}", "",
         ])
     return "\n".join(lines)

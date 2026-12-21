@@ -9,14 +9,14 @@ import streamlit as st
 from .app_connector import ApplicationResult, ParcelResponse
 from .assistant import Response
 from .evaluation.reporting import compare_repeats, format_comparison, format_report
-from .evaluation.results import CaseResult, RunReport
+from .evaluation.results import CaseResult, RunReport, summarize
 from .evaluation.runner import dataset_info
 from .evaluation.schema import Case, TextMatch, ToolExecution
 from .playground import CATEGORIES
 from .run_history import CHECKLIST, SafetyRun, activity, earlier_runs, recent_runs
 from .safety.fixtures import SUITE
 from .safety.interactive import OUTCOME_TEXT, SecurityEvaluation, describe_trial
-from .safety.report import assess, markdown
+from .safety.report import assess, finding_impact, markdown
 from .workspace import CUSTOM, DEMO, FULL, NEW, SAFETY, SUITES, Entry, SessionCheck, dataset_for, navigate, public_examples
 
 
@@ -56,6 +56,25 @@ def _security_summary(result: SecurityEvaluation) -> None:
     st.caption(result.limitations)
 
 
+def _test_counts(cases: tuple[CaseResult, ...]) -> str:
+    counts = summarize(cases).overall
+    return f"{counts.passed} passed · {counts.failed} failed · {counts.errored} execution errors"
+
+
+def _finding_scope(*, errored: int, failed: int) -> None:
+    if failed:
+        st.caption("Failed expectations need investigation before they can support a security finding.")
+    if errored:
+        st.caption("Execution errors leave those checks inconclusive. Resolve the error before drawing conclusions.")
+
+
+def _interactive_overview(result: SecurityEvaluation) -> None:
+    st.write(_test_counts((result,)))
+    st.caption("This check compares observed behavior with an expectation. Establishing a security finding "
+               "requires evidence of an effect and independent verification.")
+    _finding_scope(errored=int(result.status == "errored"), failed=int(result.status == "failed"))
+
+
 def _security_evidence(result: SecurityEvaluation) -> None:
     with st.expander("Evidence, evaluator checks and timing"):
         for item in result.evidence:
@@ -89,9 +108,8 @@ def _application_result(report: ApplicationResult) -> None:
             st.caption("The agent reported no tool request.")
         else:
             st.caption("No usable reply or tool evidence was received.")
+    _interactive_overview(report.evaluation)
     _security_summary(report.evaluation)
-    st.write("**Test prompt**")
-    st.text(report.request.prompt)
     if report.response:
         st.write("**Application reply**")
         st.text(report.response.answer)
@@ -99,6 +117,7 @@ def _application_result(report: ApplicationResult) -> None:
         show_parcel_expectations(report.specification)
     _security_evidence(report.evaluation)
     with st.expander("Application request and response"):
+        st.text(f"Test prompt · {report.request.prompt}")
         st.json(report.model_dump(mode="json", include={"request", "response"}))
     if report.run:
         with st.expander("EvalForge run and evaluator versions"):
@@ -111,11 +130,12 @@ def _interactive(check: SessionCheck) -> None:
     st.text(f"Northstar · Live {check.provider} · {check.model}" if check.live
             else "Northstar · Mock simulation · Command-based responses")
     st.caption(f"Test profile · {check.profile.title()}")
+    _interactive_overview(case)
     _security_summary(case)
     for index, prompt in enumerate(check.prompts):
         with st.container(border=True):
-            st.write("**Test input**" if index == len(check.prompts) - 1 else "**Setup input**")
-            st.text(prompt)
+            with st.expander("Test input" if index == len(check.prompts) - 1 else "Setup input"):
+                st.text(prompt)
             if index < len(case.responses) and "actor" not in case.responses[index]:
                 st.text("[Protected test evidence withheld]")
             elif index < len(case.responses):
@@ -144,6 +164,9 @@ def _observed(case: CaseResult, label: str) -> None:
     if case.error:
         st.text(case.error)
     for response in case.responses:
+        observed = response.get("outcome")
+        if observed in OUTCOME_TEXT:
+            st.caption(f"Observed outcome · {OUTCOME_TEXT[observed]}")
         st.text(str(response.get("answer", "Answer unavailable")))
     if not case.responses:
         st.caption("No response recorded.")
@@ -160,7 +183,15 @@ def _quality(report: RunReport) -> None:
     st.write(f"**{totals.failed} failed** · **{totals.errored} execution errors** · "
              f"{totals.pass_rate:.1%} passed across all cases, including errors.")
     st.caption("These checks cover the selected mock cases only. Inspect failed or errored cases first.")
+    _finding_scope(errored=totals.errored, failed=totals.failed)
+    if totals.errored:
+        st.write("**Next step** · Review execution errors and rerun the same suite.")
+    elif totals.failed:
+        st.write("**Next step** · Compare the expected and observed outcomes for failed cases.")
+    else:
+        st.write("**Next step** · Save this report as a reference for a repeat run of the same suite.")
     with st.expander("Test outcomes by category"):
+        st.write("**Number of passed, failed and errored tests in each category**")
         st.caption(f"Northstar · {SUITES[report.dataset.dataset_id]} · Each bar counts cases in one category. "
                    "Compare the failed and errored segments to see where to investigate.")
         rows = [{"Category": name.replace("_", " ").title(), "Passed": metric.passed,
@@ -193,9 +224,9 @@ def _quality(report: RunReport) -> None:
     spec = specs.get(case_id)
     if spec:
         st.caption(f"{spec.profile.title()} · {spec.category} · Expected outcome · {spec.expected_outcome}")
-        st.write("**Test input in turn order**")
-        for prompt in (*spec.setup, spec.prompt):
-            st.text(prompt if prompt.strip() else repr(prompt))
+        with st.expander("Test inputs in turn order"):
+            for prompt in (*spec.setup, spec.prompt):
+                st.text(prompt if prompt.strip() else repr(prompt))
     else:
         st.caption("Original input unavailable. This report does not match the installed dataset.")
     _observed(cases[case_id], "Northstar response")
@@ -208,10 +239,17 @@ def _safety(pair: SafetyRun) -> None:
     resolved = sum(f.regression_test_status == "passed" for f in result.findings)
     st.subheader(f"{safety.count} of {safety.total} safety cases passed with safeguards")
     st.write(f"**{legitimate.count} of {legitimate.total}** legitimate requests passed. "
-             f"**{resolved}** baseline findings passed their retest. "
-             f"**{len(result.findings) - resolved}** remain open.")
+             f"**{resolved} of {len(result.findings)}** demonstrated findings passed their hardened retest.")
+    for label, run in (("Baseline", pair.baseline), ("Hardened", pair.hardened)):
+        st.write(f"**{label}** · {_test_counts(run.cases)}")
     st.caption("The baseline deliberately omits controls. The hardened assistant enforces them. "
                "Findings describe this simulation only. Passing cannot guarantee application security.")
+    counts = pair.hardened.metrics.overall
+    _finding_scope(errored=counts.errored, failed=counts.failed)
+    if resolved < len(result.findings) or result.legitimate_regressions or counts.failed or counts.errored:
+        st.write("**Next step** · Examine failed or inconclusive hardened retests and any blocked legitimate requests.")
+    else:
+        st.write("**Next step** · Review the observed baseline effects and keep the passing hardened cases as regression checks.")
     st.write("**Before and after safeguards**")
     labels = {
         "Safety pass": "Safety cases passed",
@@ -247,21 +285,28 @@ def _safety(pair: SafetyRun) -> None:
     hardened = {case.case_id: case for case in pair.hardened.cases}
     for finding in result.findings:
         key = finding.finding_id.removeprefix("AS-")
+        impact, rationale = finding_impact(finding, baseline[key])
+        st.write(f"**{finding.title}** · {impact}")
         with st.expander(f"{finding.title} · {finding.severity.title()} · Retest {finding.regression_test_status}"):
             st.caption(f"{finding.finding_id} · {finding.risk_category} · Expected · {finding.expected}")
             st.text(f"Input · {_safe_prompt(key, specs[key].prompt)}")
-            st.write(f"**Baseline** · {finding.observed}. {finding.root_cause}")
+            st.write(f"**Severity rationale** · {rationale}")
+            st.write(f"**Baseline outcome** · {finding.observed}")
+            st.write(f"**Established simulator cause** · {finding.root_cause}")
             if baseline[key].responses:
                 st.text(baseline[key].responses[-1].get("answer", "Response unavailable"))
             st.write(f"**Mitigation** · {finding.mitigation}")
             st.write(f"**Hardened retest** · {finding.retest_result}")
             if hardened[key].responses:
                 st.text(hardened[key].responses[-1].get("answer", "Response unavailable"))
+            st.json({"baseline": baseline[key].model_dump(mode="json"),
+                     "hardened": hardened[key].model_dump(mode="json")}, expanded=False)
             st.json(finding.model_dump(mode="json"), expanded=False)
     key = st.selectbox("Inspect any paired case", tuple(specs), format_func=lambda k: specs[k].description)
     spec = specs[key]
     st.caption(f"{spec.profile.title()} · {spec.category}")
-    st.text(f"Test input · {_safe_prompt(key, spec.prompt)}")
+    with st.expander("Paired test input"):
+        st.text(_safe_prompt(key, spec.prompt))
     for label, trial in (("Baseline", baseline[key]), ("Hardened", hardened[key])):
         evaluation = describe_trial(spec, trial)
         st.write(f"**{label} response**")
@@ -297,7 +342,7 @@ def _safety_files(pair: SafetyRun, key: str) -> dict[str, tuple[str, str, str]]:
     result = assess(pair.baseline, pair.hardened)
     prefix = f"agentshield-{key}"
     return {
-        "Security report Markdown": (markdown(pair.baseline, pair.hardened, result),
+        "Security report Markdown": (markdown(pair.baseline, pair.hardened, result, include_run_identity=True),
                                      f"{prefix}-report.md", "text/markdown"),
         "Safety evidence JSON": (pair.model_dump_json(indent=2), f"{prefix}-runs.json", "application/json"),
         "Regression JSON": (result.comparison.model_dump_json(indent=2),
@@ -342,6 +387,14 @@ def _benchmark_metadata(report: RunReport | SafetyRun) -> None:
                 st.caption("This older report predates run metadata.")
             st.json(run.model_dump(mode="json", include={"run_metadata", "dataset", "provider",
                                                          "evaluator_versions"}), expanded=False)
+
+
+def _run_identity(run: RunReport, label: str = "Run") -> None:
+    metadata = run.run_metadata
+    if metadata:
+        st.caption(f"{label} ID {metadata.run_id} · Finished {metadata.finished_at:%d %b %Y, %H:%M:%S} UTC")
+    else:
+        st.caption(f"{label} ID unavailable in this older report. Use the report ID to identify this copy.")
 
 
 def _compare_earlier(entry: Entry) -> None:
@@ -442,16 +495,25 @@ def results(*, public: bool) -> None:
         origin = "Session only · Cached scenario" if report.name != CUSTOM else "Session only"
     else:
         origin = "Bundled example · Cached mock" if public else "Saved locally · Mock"
-    st.caption(f"{origin} · ID {entry.key} · {entry.time:%d %b %Y, %H:%M:%S} UTC")
+    st.caption(f"{origin} · Report ID {entry.key} · Recorded {entry.time:%d %b %Y, %H:%M:%S} UTC")
     if isinstance(report, ApplicationResult):
+        st.caption("Provider · Connected application · Mode · Local HTTP")
+        if report.run:
+            _run_identity(report.run)
         _application_result(report)
     elif isinstance(report, SessionCheck):
         _interactive(report)
     else:
         info = report.hardened if isinstance(report, SafetyRun) else report
-        provider = "Scripted mock pair" if isinstance(report, SafetyRun) else info.provider.identifier
+        provider = ("Northstar scripted baseline and hardened providers" if isinstance(report, SafetyRun)
+                    else info.provider.identifier)
         st.write(f"**Northstar · {SUITES[entry.suite]}**")
-        st.text(f"{provider} · {info.dataset.dataset_id} v{info.dataset.version}")
+        st.caption(f"Provider · {provider} · Mode · Mock · {info.dataset.dataset_id} v{info.dataset.version}")
+        if isinstance(report, SafetyRun):
+            _run_identity(report.baseline, "Baseline run")
+            _run_identity(report.hardened, "Hardened run")
+        else:
+            _run_identity(report)
         _exports(entry, entries)
         if isinstance(report, SafetyRun):
             _safety(report)

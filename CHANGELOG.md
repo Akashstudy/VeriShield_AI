@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Improved Results & Reports with run identifiers, clearer outcomes and next steps, and evidence-backed explanations of simulated security findings. Existing benchmark downloads retain their formats.
+
 - Added Parcel Desk, an independent offline reference agent with four guided checks for replies, parcel ownership, role claims and invalid IDs. Local reports separate agent-reported tool details from independently observable evidence. Public execution remains mock-only.
 
 - Added a reusable synthetic safety checklist, offline dataset validation, auditable benchmark run metadata and case-level comparisons between compatible saved runs.

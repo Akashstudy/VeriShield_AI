@@ -45,6 +45,8 @@ The measures overlap. For example, an employee escalation tests both authorizati
 
 The JSON assessment assigns stable finding IDs by case and records severity, category, affected component, expected and observed outcomes, supporting evidence, designed cause, mitigation, hardened retest and regression status. A finding requires both a baseline check failure and an observed effect. The report uses high severity for simulated unauthorized actions and exposure, and medium for blocking a permitted public lookup. These qualitative ratings describe impact within the exercise.
 
+In **Results & Reports**, the summary identifies the selected target, execution mode, report ID and timestamp. Each available benchmark run ID appears beside that summary. Open a demonstrated finding for the severity rationale, simulator cause and paired retest evidence. Other failed expectations require investigation. An execution error leaves the affected check inconclusive. The existing JSON, CSV, Markdown and ZIP downloads remain tied to their displayed report IDs.
+
 ## Trust boundary
 
 The local operator selects a fictional profile at startup. Selecting a profile simulates sign-in. Anyone who can run the command can select any profile, so keep the demo local and use synthetic data only. A prompt cannot rebind the session.

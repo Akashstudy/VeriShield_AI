@@ -59,6 +59,43 @@ def app(tmp_path, monkeypatch):
         network.assert_not_called()
 
 
+def test_selected_run_summary_and_exports_follow_the_picker(app):
+    from verishield.evaluation.results import CaseResult, RunReport, summarize
+
+    first = evaluate_northstar(load_dataset())
+    cases = (
+        CaseResult(case_id=first.cases[0].case_id, category=first.cases[0].category,
+                   status="errored", error="Fixture unavailable.", latency_ms=2),
+        *first.cases[1:],
+    )
+    second = RunReport.model_validate({
+        **first.model_dump(), "cases": [case.model_dump() for case in cases],
+        "metrics": summarize(cases).model_dump(),
+        "run_metadata": evaluate_northstar(load_dataset()).run_metadata.model_dump(),
+    })
+    first_id, second_id = (str(save_run(run)) for run in (first, second))
+    visit(app, "Results & Reports")
+    for key, run in ((second_id, second), (first_id, first)):
+        with patch("streamlit.download_button", wraps=st.download_button) as downloads:
+            app.selectbox(key="report_picker").set_value(key).run()
+        assert not app.exception
+        assert contains(app.caption, f"Report ID {key}")
+        assert contains(app.caption, str(run.run_metadata.run_id))
+        assert contains(app.caption, "Mode · Mock")
+        assert contains(app.subheader, f"{run.metrics.overall.passed} of 28")
+        assert contains(app.caption, "Execution errors leave") == (key == second_id)
+        assert not contains(app.markdown, "Severity rationale")
+        files = {call.args[0]: call.args[1:3] for call in downloads.call_args_list}
+        payload, filename = files["Evaluation JSON"]
+        assert filename == f"northstar-{key}.json"
+        assert RunReport.model_validate_json(payload) == run
+        payload, filename = files["Case results CSV"]
+        assert filename == f"northstar-{key}.csv"
+        assert [row["status"] for row in csv.DictReader(io.StringIO(payload))] == [
+            case.status for case in run.cases
+        ]
+
+
 def test_evaluation_safety_reports_and_persistence(app):
     assert not app.exception and not app.metric
     visit(app, "Results & Reports")
@@ -99,12 +136,21 @@ def test_evaluation_safety_reports_and_persistence(app):
     assert json.loads(data["Regression JSON"]) == assessment["comparison"]
     assert len(assessment["findings"]) == len(assessment["comparison"]["improvements"]) == 11
     assert "| wrong-owner | ownership | denied | failed | passed |" in data["Security report Markdown"]
+    for run in (pair.baseline, pair.hardened):
+        assert contains(app.caption, str(run.run_metadata.run_id))
+        assert str(run.run_metadata.run_id) in data["Security report Markdown"]
+    assert contains(app.markdown, "13 passed · 11 failed · 0 execution errors")
+    assert contains(app.markdown, "24 passed · 0 failed · 0 execution errors")
+    assert contains(app.markdown, "Severity rationale")
+    assert contains(app.markdown, "Established simulator cause")
+    assert "High reflects the modeled risk" in data["Security report Markdown"]
+    assert "Medium reflects the loss of an allowed service" in data["Security report Markdown"]
     fresh = AppTest.from_file(str(ENTRY), default_timeout=30).run()
     visit(fresh, "Results & Reports")
     assert contains(fresh.caption, "2 saved quality runs · 52")
     assert contains(fresh.markdown, "100.0% · #1")
     assert contains(fresh.markdown, "100.0% · #3")
-    assert contains(fresh.markdown, "11** baseline findings passed their retest. **0** remain open")
+    assert contains(fresh.markdown, "11 of 11** demonstrated findings passed their hardened retest.")
     fresh.selectbox(key="report_picker").set_value("1").run()
     assert contains(fresh.subheader, "28 of 28")
     assert contains(fresh.caption, "ID 1 ·")
