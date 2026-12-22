@@ -1,5 +1,9 @@
 # Northstar demo security
 
+## Public release boundary
+
+Launch `public_demo.py` for the portfolio demo and keep deployment secrets empty. The entry point always selects the public workspace. New Test accepts only supported Northstar mock checks, and the execution handler independently rejects hosted providers and local targets. The public path uses bundled synthetic data, shared fixed examples and per-session custom results. Tests enable local configuration in the process and verify that the public workflow uses neither the hosted transport, the application connector nor SQLite. [Verification and scope](RELEASE_1_5.md)
+
 ## Interactive security checks
 
 Choose **Try Demo**, select a scenario, then choose **Review test → Run test**. To change the expectation for a single prompt, use **Edit as custom prompt**. These examples use the Northstar mock and fictional data.

@@ -1,6 +1,6 @@
 # Deploy the public portfolio demo
 
-The [live portfolio demo](https://verishield-ai-portfolio.streamlit.app/) runs on Streamlit Community Cloud using its Linux Python 3.14 runtime (observed version 3.14.11). It serves `public_demo.py` from `Akashstudy/VeriShield_AI` on `main`. Community Cloud uses `requirements.txt` to install this project and its pinned direct dependencies from `pyproject.toml`. The app also reads the committed `.streamlit/config.toml`. [Dependency setup](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/app-dependencies) · [Repository layout](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/file-organization)
+The existing portfolio deployment was configured on Streamlit Community Cloud for `Akashstudy/VeriShield_AI`, branch `main`, entry point `public_demo.py` and Linux Python 3.14. Community Cloud uses `requirements.txt` to install this project and its pinned direct dependencies from `pyproject.toml`. The app also reads the committed `.streamlit/config.toml`. Version 1.5 was verified in a local preview. [Existing live demo](https://verishield-ai-portfolio.streamlit.app/) · [Dependency setup](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/app-dependencies)
 
 ## Preview locally
 
@@ -12,14 +12,14 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run public_demo.py --server.address 127.0.0.1
 ```
 
-Open the local URL printed by Streamlit. On this development branch check **Try Demo**, a custom prompt, both quality suites and the safety comparison under **New Test**. Open **Results & Reports** for downloads and **Help & Integration** for reference material. The currently published interface predates these navigation changes.
+Open the local URL printed by Streamlit. Check **Try Demo**, a custom prompt, both quality suites and the safety comparison under **New Test**. Open **Results & Reports** for downloads and **Help & Integration** for reference material. Use the [release checklist](RELEASE_1_5.md) to record evidence.
 
 ## Recreate the deployment
 
 1. In Community Cloud select **Create app** and choose `Akashstudy/VeriShield_AI`, branch `main`, and `public_demo.py` as the entry point.
 2. Select the available subdomain. The original deployment uses `verishield-ai-portfolio`.
 3. In **Advanced settings** select Python **3.14** and leave **Secrets** empty. Choose **Deploy**. [Community Cloud deployment steps](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)
-4. Open the deployed URL and repeat the preview checks. Verify the mock label, the hardened employee escalation denial, the benchmark library, the threat model and the report downloads.
+4. Open the deployed URL and repeat the public smoke checks in the [release checklist](RELEASE_1_5.md). Confirm the build completed under **Manage app** and record the deployed commit.
 
 ## Configuration and storage
 
@@ -36,8 +36,10 @@ Older local environment settings with the `VOICEGUARD_` prefix still work when t
 
 The public app reads bundled synthetic fixtures and keeps one benchmark snapshot and at most four predefined scenario results per process. Cache entries disappear when the process restarts. New Test also accepts a custom prompt of up to 500 characters and runs one case through the hardened assistant with the deterministic mock. The draft and latest interactive result stay in the visitor’s Streamlit session. Custom prompts and results stay out of the shared cache, database, and benchmark reports. The fixture baseline runs only inside the predefined comparison. New Test exposes only synthetic profiles and tools.
 
-The host manages capacity and can hibernate or restart the process. Treat this as a portfolio demo. Record the branch commit before updating. For rollback, point the published app at a branch carrying the previous verified release and repeat the smoke checks.
+The host manages capacity and can hibernate or restart the process. Download evidence before closing a session you want to retain.
 
-The local suite passed 181 tests on Windows with Python 3.13. The public Linux deployment showed 28/28 EvalForge cases, 18/18 hardened safety cases, and 6/6 legitimate cases. The hosted Playground denied the employee escalation. The browser check also reached the Benchmark Library, Threat Model and Reports export controls.
+## Roll back an approved release
 
-During the first update, Cloud briefly served a newer entry point with an older installed package while dependencies rebuilt. The logs showed a successful rebuild and server restart, and the refreshed app loaded the new pages. After future updates, check **Manage app** for dependency completion before diagnosing a transient error.
+1. Before publishing, record the known-good source commit, entry point, Python version and host settings. For local installations, stop the workbench and back up SQLite and saved exports.
+2. If a rebuild fails, inspect the dependency and startup logs in **Manage app**. If the candidate cannot recover, get owner approval for a revert on the deployment branch. Use a new revert commit or an approved rollback PR to return the app to the recorded source. Preserve Git history and avoid force-pushing. Confirm the reverted tree matches the known-good version.
+3. Wait for the host to rebuild. Repeat the public smoke checks for the restored version and confirm that exports still open. For a local rollback, install the previous package in a fresh environment and use a copy of its matching database backup.

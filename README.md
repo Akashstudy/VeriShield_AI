@@ -6,7 +6,7 @@
 
 Tool-using AI assistants need application controls that can be tested independently of the model. VeriShield AI demonstrates how to enforce those controls and measure their effects in a fictional security operations workflow.
 
-VeriShield AI is an AI security, evaluation and reliability workbench with an interactive local dashboard and a bounded public portfolio demo. The first public portfolio release is **v0.1.0**.
+VeriShield AI is an AI security, evaluation and reliability workbench. **Version 1.5** is the portfolio release candidate in this checkout. The live link points to the existing hosted portfolio release. Use the local preview for the Version 1.5 walkthrough. [Three-minute demonstration](docs/DEMO_GUIDE.md) · [Release verification](docs/RELEASE_1_5.md)
 
 Run `python -m verishield.safety` after installation to compare the isolated baseline with the hardened Northstar assistant. AgentShield runs 24 fixed synthetic trials per configuration and writes a report under `var/agentshield/`. [Technical report](docs/SECURITY_REPORT.md) · [Threat model](docs/THREAT_MODEL.md) · [Limitations](docs/LIMITATIONS.md)
 
@@ -16,7 +16,12 @@ Run `python -m verishield.safety` after installation to compare the isolated bas
 
 The demos and benchmarks use synthetic data and run offline by default. The safety comparison uses only the bundled local fixtures. [Roadmap](docs/ROADMAP.md)
 
-This development branch includes the T2.5 guided workflow. The hosted release uses the earlier navigation until a separate deployment. See the [usability walkthrough](docs/T2_5_WALKTHROUGH.md).
+| Status | Features |
+| --- | --- |
+| Implemented in the public preview | Guided Northstar mock checks, editable synthetic prompts, bundled EvalForge and AgentShield reports, expandable evidence and benchmark downloads. |
+| Implemented locally | Repeatable suites and compatible-run comparisons, SQLite benchmark history, the loopback JSON connector and the offline Parcel Desk integration. |
+| Experimental and local | Opt-in OpenAI and Gemini evaluation. Automated verification uses simulated provider responses. |
+| Planned | Inspect AI and NVIDIA garak integration and broader evaluation coverage. See the [roadmap](docs/ROADMAP.md). |
 
 In **New Test**, select the Northstar demo and choose **Continue**. Try a recommended security scenario or enter up to 500 characters under **Custom prompt**. Choose the test category, fictional profile and expected behavior. In **Results & Reports**, compare the expected and actual behavior, read the reason and expand the evidence. [Security examples and interpretation](docs/SECURITY.md#interactive-security-checks)
 
@@ -116,11 +121,11 @@ To use a Google AI Studio key for a local hosted test, select Gemini with `--pro
 
 The public demo runs `public_demo.py` from `main` on Streamlit Community Cloud. It starts without configuration and caches the bundled mock results. On this branch the Benchmark Library and Threat Model are under **Help & Integration**. Download reports to keep them across host restarts. [Local preview and deployment instructions](docs/DEPLOYMENT.md)
 
-Screenshots below show the earlier v0.1.0 interface.
+Screenshots show the Version 1.5 public entry point running locally with synthetic data.
 
-![Public portfolio Overview captured from the local Streamlit app](docs/screenshots/portfolio-overview.png)
+![Version 1.5 public demo Home](docs/screenshots/v1-5-home.png)
 
-[Safety Lab screenshot](docs/screenshots/portfolio-safety-lab.png)
+[Guided result screenshot](docs/screenshots/v1-5-result.png) · [Safety finding screenshot](docs/screenshots/v1-5-finding.png)
 
 ### Local workbench
 

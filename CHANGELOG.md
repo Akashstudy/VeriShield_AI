@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 — Portfolio release candidate
+
+- Prepared the mock-only guided demo for portfolio review. Added current screenshots, a three-minute walkthrough, and release verification and rollback instructions. Local provider, connector and benchmark workflows remain available through the workbench.
 
 - Hardened guided prompt handling and public mock execution. Limited dataset work, checked incident tool arguments more closely and rechecked stored benchmark evidence against matching bundled cases. See [T8 verification](docs/T8_VERIFICATION.md).
 - Fixed intermittent connection aborts when the local Parcel Desk example rejected a request on Windows.

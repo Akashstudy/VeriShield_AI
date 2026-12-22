@@ -22,6 +22,8 @@ flowchart LR
 
 Both entry points use the same Streamlit navigation. `dashboard.py` at the repository root can opt into hosted providers. `public_demo.py` always selects the public workspace, which disables hosted provider selection, SQLite and interactive use of the baseline.
 
+For the Version 1.5 portfolio release, the public path only executes Northstar mock checks or opens the results of bounded bundled suites. The execution handler also rejects supplied hosted providers and local targets. The loopback connector, hosted attempt budget and SQLite history belong to the local workbench. The public preview uses the same entry point as the planned deployment. [Release verification](RELEASE_1_5.md)
+
 - `dashboard` owns Home, navigation, setup help and the reference library. `guided_test` keeps a draft in Streamlit session state, validates it, then runs only on submission. The local conversation keeps a separate assistant until a role change or reset.
 - `workspace` defines the fixed scenarios and suite choices. EvalForge scores the final outcome and structure of recommended scenarios, including setup turns. Only fixed mock examples are shared through bounded caches. Custom checks always get a fresh assistant. Local live checks use the existing session budget and require explicit consent on each review.
 - `report_views` renders the selected evidence. The latest interactive result and draft live in the visitor session. Public examples use cache timestamps. A local benchmark uses its original SQLite row ID and UTC save time. `run_history` reads the ten most recent rows, the latest per dataset and the selected record without changing the schema.

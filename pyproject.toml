@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "verishield-ai"
-version = "0.1.0"
+version = "1.5.0"
 description = "VeriShield AI — AI security, evaluation, and reliability platform. Protect. Verify. Evaluate."
 requires-python = ">=3.11"
 license = "MIT"

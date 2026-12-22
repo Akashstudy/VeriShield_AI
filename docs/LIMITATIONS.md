@@ -1,5 +1,7 @@
 # Demo limitations
 
+Version 1.5 is prepared for a portfolio demonstration using the public entry point and synthetic data. Hosted OpenAI and Gemini evaluation is experimental and opt-in on the local workbench. Parcel Desk exposes self-reported evidence from a controlled reference service. The release checks cover Windows and Chrome. The target Linux hosting runtime and timed first-time-user acceptance remain pending. See the [release record](RELEASE_1_5.md).
+
 The public portfolio entry point uses a fixed synthetic workload and process-local cache. Download reports to retain them across host restarts. The interactive local workbench and its SQLite history are intended for one operator on loopback.
 
 See [T8 verification](T8_VERIFICATION.md) for tested workflows and the owner checklist. Per-input and dataset limits bound individual jobs. Host-wide traffic controls remain an operator responsibility. The guided checks reject recognizable credential patterns and local integrations check configured keys. Always use synthetic inputs, since a secret can reach a text field before validation. Evidence checks can catch inconsistent reports, but a trusted local workspace is still required.
