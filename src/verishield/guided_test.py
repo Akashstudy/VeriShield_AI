@@ -229,7 +229,7 @@ def _configure(public: bool, live: bool) -> None:
                    if key == SAFETY else
                    "Each case starts with fresh fictional records. These results describe the Northstar mock.")
         if public:
-            st.caption("Open a cached mock example. Public visitors cannot launch repeated suite runs.")
+            st.caption("Open a cached mock example. To run the suite yourself, use the local app.")
     if _actions(1, "Review test"):
         if draft["kind"] == CUSTOM:
             try:
@@ -310,7 +310,7 @@ def _review(public: bool, choices: dict) -> None:
                 return
             suite = dataset_for(draft["suite"])
             st.write(f"**{SUITES[draft['suite']]}** · {len(suite.cases)} cases · v{suite.version}")
-            st.caption("Cached public example" if public else "This run will be saved to local SQLite history.")
+            st.caption("Cached mock example" if public else "This run will be saved to local SQLite history.")
         else:
             if kind == RECOMMENDED:
                 st.write(f"**{draft['scenario']}**")

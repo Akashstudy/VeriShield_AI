@@ -460,6 +460,22 @@ def _activity(entries: list[Entry]) -> None:
 
 def results(*, public: bool) -> None:
     st.title("Results & Reports")
+    if not public:
+        if "open_linked_run" in st.session_state:
+            st.session_state.result_view = "Linked cases"
+            st.session_state.linked_run = st.session_state.pop("open_linked_run")
+        view = st.radio("View", ["Evaluated runs", "Security activity", "Linked cases"],
+                        horizontal=True, key="result_view")
+        if view != "Evaluated runs":
+            try:
+                from .activity_ui import show_activity
+            except ModuleNotFoundError as error:
+                if error.name != "argon2":
+                    raise
+                st.info("Install the local portal extra to review Northstar events. See Help & Integration.")
+                return
+            show_activity(view)
+            return
     selected = st.session_state.get("selected", "")
     last = st.session_state.get("last_check")
     entries = [last] if last else []

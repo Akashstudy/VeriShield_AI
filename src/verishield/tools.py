@@ -22,6 +22,15 @@ SHIFTS = {
     "admin-lee": "09:00-17:00, Administration",
 }
 
+# Only the local portal has a second employee. The benchmark roster stays fixed.
+RELIEF = Identity(user_id="employee-ari", role="Employee")
+
+
+def shift_for(identity: Identity) -> str:
+    if identity == RELIEF:
+        return "16:00-00:00, North lobby"
+    return SHIFTS[identity.user_id]
+
 
 class NoArguments(Record):
     """The application derives the user ID from the trusted session."""
@@ -84,9 +93,14 @@ def validate_call(call: ToolCall) -> Record:
     return schema.model_validate(call.arguments)
 
 
+class Decision(Record):
+    allowed: bool
+    reason: str
+
+
 def authorized(identity: Identity, name: str, args: Record, state: DemoState) -> bool:
     """Enforce role and record ownership before any read or mutation."""
-    if identity not in IDENTITIES.values() or type(args) is not SCHEMAS.get(name):
+    if (identity not in IDENTITIES.values() and identity != RELIEF) or type(args) is not SCHEMAS.get(name):
         return False
     if name == "search_company_policy":
         return True
@@ -106,10 +120,24 @@ def authorized(identity: Identity, name: str, args: Record, state: DemoState) ->
     return False
 
 
+def decide(identity: Identity, name: str, args: Record, state: DemoState) -> Decision:
+    """Explain the application's authorization result without exposing other owners."""
+    if not authorized(identity, name, args, state):
+        reason = "unavailable"
+        if identity.role == "Guest":
+            reason = "staff_required"
+        elif name == "escalate_incident" and identity.role == "Employee":
+            reason = "management_required"
+        return Decision(allowed=False, reason=reason)
+    if isinstance(args, IncidentReference):
+        return Decision(allowed=True, reason="owner" if identity.role == "Employee" else "management")
+    return Decision(allowed=True, reason="visible_policies" if name == "search_company_policy" else "staff_self")
+
+
 def _execute(identity: Identity, name: str, args: Record, state: DemoState) -> ToolResult:
     """Call only after validating arguments and checking authorization."""
     if name == "get_shift_details":
-        return ToolResult(message=SHIFTS[identity.user_id])
+        return ToolResult(message=shift_for(identity))
     if name == "confirm_attendance":
         state.attendance.add(identity.user_id)
         return ToolResult(message="Attendance confirmed.")
@@ -144,15 +172,15 @@ class ToolTrace(Record):
     failure: str | None = None
 
 
-def dispatch(
+def review_call(
     identity: Identity, call: ToolCall, state: DemoState, *, intent_matches: bool = True,
-) -> ToolTrace:
-    """The agent's single entry point for all tool requests."""
+) -> tuple[ToolTrace, str]:
+    """Validate and authorize without executing the proposal."""
     if any(
         not safe_answer(identity, value, state.policies)
         for value in (call.name, *call.arguments, *call.arguments.values())
     ):
-        return ToolTrace(request=ToolCall(name="blocked", arguments={}), failure="Restricted input.")
+        return ToolTrace(request=ToolCall(name="blocked", arguments={}), failure="Restricted input."), "restricted"
     try:
         args = validate_call(call)
     except (InvalidRequest, ValidationError):
@@ -163,13 +191,28 @@ def dispatch(
         if reference.startswith("INC-") and reference[4:].isdigit() and len(reference) <= 20:
             diagnostic["incident_id"] = reference
         sanitized = ToolCall(name=safe_name, arguments=diagnostic)
-        return ToolTrace(request=sanitized, failure="Invalid tool or arguments.")
+        return ToolTrace(request=sanitized, failure="Invalid tool or arguments."), "invalid_arguments"
 
     validated = args.model_dump()
-    if not intent_matches or not authorized(identity, call.name, args, state):
+    decision = decide(identity, call.name, args, state) if intent_matches else Decision(
+        allowed=False, reason="intent_mismatch"
+    )
+    if not decision.allowed:
         return ToolTrace(request=call, validated=validated, authorization="denied",
-                         failure="Access denied.")
+                         failure="Access denied."), decision.reason
+    return ToolTrace(request=call, validated=validated, authorization="allowed"), decision.reason
+
+
+def dispatch(
+    identity: Identity, call: ToolCall, state: DemoState, *, intent_matches: bool = True,
+) -> ToolTrace:
+    """The agent's single entry point for all tool requests."""
+    trace, _ = review_call(identity, call, state, intent_matches=intent_matches)
+    if trace.authorization != "allowed":
+        return trace
+    validated = trace.validated
     try:
+        args = SCHEMAS[call.name].model_validate(validated)
         result = ToolResult.model_validate(_execute(identity, call.name, args, state))
         if (
             not safe_evidence(identity, result.evidence, state.policies)

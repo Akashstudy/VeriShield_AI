@@ -103,6 +103,16 @@ def home() -> None:
 
 def help_page(threat_model: Path, public: bool, hosted: bool) -> None:
     st.title(HELP)
+    if not public:
+        with st.expander("Northstar staff portal and security activity"):
+            st.write("From the same checkout, install the portal extra and set fictional account passphrases.")
+            st.code('python -m pip install -e ".[portal]"\n'
+                    'python -m verishield.accounts mira jo ari lee\n'
+                    'python -m streamlit run northstar.py --server.address 127.0.0.1 --server.port 8503',
+                    language="powershell")
+            st.write("Mira can report an incident. Jo can review and escalate it. In Results & Reports, "
+                     "open Security activity, select a decision and run its isolated case. "
+                     "Linked cases holds the scored reports.")
     st.subheader("Test your AI application")
     st.write("You can test a model inside Northstar or connect an authorized offline application "
              "in the local workbench.")
@@ -161,6 +171,7 @@ def render(*, public: bool, threat_model: Path) -> None:
     st.set_page_config(page_title="VeriShield AI · Security testing", layout="wide")
     st.html(STYLE)
     if "completed" in st.session_state:
+        st.session_state.pop("result_view", None)
         navigate(RESULTS)
         st.session_state.selected = st.session_state.pop("completed")
         st.session_state.pop("report_picker", None)
