@@ -1,5 +1,7 @@
 # Demo limitations
 
+The [v1.6 local portal](NORTHSTAR.md) adds passphrase verification and persistent records for a fixed fictional roster. Its reviewer trusts the local operator. The linked checks use separate synthetic records and assess three incident scenarios. Browser reload requires signing in again. Attendance represents one demo shift. The limitations below describe the v1.5 fixtures and public preview.
+
 Version 1.5 is prepared for a portfolio demonstration using the public entry point and synthetic data. Hosted OpenAI and Gemini evaluation is experimental and opt-in on the local workbench. Parcel Desk exposes self-reported evidence from a controlled reference service. The release checks cover Windows and Chrome. The target Linux hosting runtime and timed first-time-user acceptance remain pending. See the [release record](RELEASE_1_5.md).
 
 The public portfolio entry point uses a fixed synthetic workload and process-local cache. Download reports to retain them across host restarts. The interactive local workbench and its SQLite history are intended for one operator on loopback.

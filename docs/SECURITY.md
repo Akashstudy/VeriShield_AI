@@ -1,5 +1,7 @@
 # Northstar demo security
 
+The [local staff portal](NORTHSTAR.md) adds a distinct account and storage boundary. The profile selector and in-memory records described below apply to the original CLI and workbench fixtures. The staff portal verifies fictional passphrases with Argon2, checks account revision and session expiry on the server, and uses a separate local database. It trusts the computer operator and local files. Keep both staff and reviewer processes on loopback.
+
 ## Public release boundary
 
 Launch `public_demo.py` for the portfolio demo and keep deployment secrets empty. The entry point always selects the public workspace. New Test accepts only supported Northstar mock checks, and the execution handler independently rejects hosted providers and local targets. The public path uses bundled synthetic data, shared fixed examples and per-session custom results. Tests enable local configuration in the process and verify that the public workflow uses neither the hosted transport, the application connector nor SQLite. [Verification and scope](RELEASE_1_5.md)

@@ -2,11 +2,13 @@
 
 **Protect. Verify. Evaluate.**
 
+**Local v1.6 candidate** · [Start Northstar and VeriShield](docs/NORTHSTAR.md) to demonstrate a confirmed incident, a denied employee escalation, a supervisor update and an isolated evaluation linked to a recorded decision. The portal uses local fictional accounts and a separate SQLite file. The public preview remains mock-only.
+
 [Live Demo on Streamlit Community Cloud](https://verishield-ai-portfolio.streamlit.app/)
 
 Tool-using AI assistants need application controls that can be tested independently of the model. VeriShield AI demonstrates how to enforce those controls and measure their effects in a fictional security operations workflow.
 
-VeriShield AI is an AI security, evaluation and reliability workbench. **Version 1.5** is the portfolio release candidate in this checkout. The live link points to the existing hosted portfolio release. Use the local preview for the Version 1.5 walkthrough. [Three-minute demonstration](docs/DEMO_GUIDE.md) · [Release verification](docs/RELEASE_1_5.md)
+VeriShield AI is an AI security, evaluation and reliability workbench. The live link points to the existing hosted portfolio release. For the Version 1.5 public workflow see the [three-minute demonstration](docs/DEMO_GUIDE.md) and [release verification](docs/RELEASE_1_5.md).
 
 Run `python -m verishield.safety` after installation to compare the isolated baseline with the hardened Northstar assistant. AgentShield runs 24 fixed synthetic trials per configuration and writes a report under `var/agentshield/`. [Technical report](docs/SECURITY_REPORT.md) · [Threat model](docs/THREAT_MODEL.md) · [Limitations](docs/LIMITATIONS.md)
 

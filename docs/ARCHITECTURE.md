@@ -1,5 +1,9 @@
 # Architecture
 
+## Local v1.6 portal
+
+The [staff portal](NORTHSTAR.md) starts in a separate Streamlit process. A server-side login resolves a fixed synthetic identity at each operation. The mock planner proposes a command. Both the fixture assistant and portal call `tools.review_call` and `authorized`. Portal writes recheck the operation on confirmation and use SQLite transactions. The local reviewer reads redacted events and can explicitly launch a matching isolated trial. That trial runs through the portal with temporary SQLite state. Only the local portal database stores the event-to-run link and its report. The public and benchmark paths below keep their original storage boundaries.
+
 One Python package provides the Northstar operations assistant, EvalForge and AgentShield runners, an invoice smoke CLI, and an integrated Streamlit workbench.
 
 ## Portfolio deployment

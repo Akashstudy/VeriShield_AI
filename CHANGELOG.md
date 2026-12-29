@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0rc1 — Local Northstar workflow
+
+- Added a staff portal with local fictional accounts, private session chat, shared SQLite records and confirmed writes. The portal and fixture assistant share the Northstar authorization gate.
+- Added local security activity and explicitly linked EvalForge trials for incident creation, employee denial and supervisor escalation. Each trial checks persisted state in an isolated database. Existing dashboard benchmarks retain their original format.
+- Added the optional portal dependency and [setup, demonstration and recovery guide](docs/NORTHSTAR.md).
+
 ## 1.5.0 — Portfolio release candidate
 
 - Prepared the mock-only guided demo for portfolio review. Added current screenshots, a three-minute walkthrough, and release verification and rollback instructions. Local provider, connector and benchmark workflows remain available through the workbench.
