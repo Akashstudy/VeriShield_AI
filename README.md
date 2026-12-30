@@ -154,11 +154,11 @@ Never paste secrets into prompts or commit `.env`.
 
 ---
 
-## Screenshots (v1.5 Public Preview)
+## Screenshots
 
-![VeriShield AI Home](docs/screenshots/v1-5-home.png)
+![VeriShield AI Playground](docs/screenshots/verishield-v17-playground.png)
 
-[Guided result](docs/screenshots/v1-5-result.png) · [Safety finding](docs/screenshots/v1-5-finding.png)
+[Guided test results](docs/screenshots/verishield-v17-results.png) · [Northstar Staff Portal](docs/screenshots/northstar-portal.png) · [Nimbu Bank (Nila)](docs/screenshots/nimbu-bank-home.png) · [All-in-One Quick Start Guide](docs/QUICK_START_ALL_APPS.md)
 
 ---
 
