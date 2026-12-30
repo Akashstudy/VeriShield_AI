@@ -154,12 +154,17 @@ def render(*, public: bool, threat_model: Path) -> None:
         if page == HOME:
             conversation(public=public, hosted=hosted)
             st.divider()
-            st.caption("Want a scored pass/fail security report? Start a guided check below.")
-            st.button("Try Demo", help="Open a guided security test", on_click=try_demo)
+            st.caption("Want scored security evaluations? Run a guided test or open EvalForge & AgentShield reports.")
+            with st.container(horizontal=True):
+                st.button("Try Demo", help="Open a guided security test", type="primary", on_click=try_demo)
+                st.button("View Evaluations", help="Open EvalForge & AgentShield benchmark reports",
+                          on_click=navigate, args=(RESULTS,))
         elif page == SECURITY:
             st.title(SECURITY)
             view = st.radio("Security Tests view", (NEW, RESULTS), horizontal=True, key="test_view")
             if view == NEW:
+                st.caption("Tip: Select **Benchmark suite** in Step 2 to run full EvalForge or AgentShield evaluations, "
+                           "or switch to **Results** to inspect scored reports.")
                 new_test(public=public, hosted=hosted)
             else:
                 results(public=public)
