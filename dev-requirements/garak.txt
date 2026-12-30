@@ -1,0 +1,2 @@
+# Install in its own security-tooling virtual environment.
+garak==0.18.0

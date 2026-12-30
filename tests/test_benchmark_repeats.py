@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from ui_navigation import open_view
 from streamlit.testing.v1 import AppTest
 
 from verishield.evaluation.__main__ import main
@@ -135,7 +136,7 @@ def test_dashboard_repeats_and_public_suite_limit(tmp_path, monkeypatch):
         assert not app.exception
 
     def select_suite(app):
-        app.sidebar.radio[0].set_value("Home").run()
+        open_view(app, "Playground")
         click(app, "Try Demo")
         app.selectbox(key="edit_kind").set_value("Benchmark suite").run()
         return app.selectbox(key="edit_suite")
@@ -170,7 +171,7 @@ def test_repeat_comparison_keeps_safety_configurations_paired(tmp_path, monkeypa
     for report in (first, second):
         save_run(report)
     app = AppTest.from_file(str(ROOT / "dashboard.py"), default_timeout=30).run()
-    app.sidebar.radio[0].set_value("Results & Reports").run()
+    open_view(app, "Results")
     assert not app.exception and not app.error
     assert any("Without safeguards** · 0 regressions" in item.value for item in app.markdown)
     assert any("With safeguards** · 0 regressions" in item.value for item in app.markdown)

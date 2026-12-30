@@ -120,7 +120,7 @@ def _linked(path: Path) -> None:
 def show_activity(view: str) -> None:
     path = portal_path()
     if not path.is_file():
-        st.info("Start the local Northstar portal to record activity. See Help & Integration for setup.")
+        st.info("Start the local Northstar portal to record activity. See Settings for setup.")
     elif view == "Security activity":
         _activity(path)
     else:

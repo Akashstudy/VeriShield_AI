@@ -2,6 +2,7 @@
 from pathlib import Path
 from unittest.mock import patch
 
+from ui_navigation import open_view
 from streamlit.testing.v1 import AppTest
 
 from verishield.safety.harness import run_trials
@@ -16,9 +17,10 @@ def click(app, label):
 
 
 def visit(app, page):
-    app.sidebar.radio[0].set_value(page).run()
+    open_view(app, page)
     assert not app.exception and not app.error
-    assert not app.text_input and not app.get("file_uploader")
+    assert [item.label for item in app.text_input] == (["Message"] if page == "Playground" else [])
+    assert not app.get("file_uploader")
     assert all(not {"Live OpenAI", "Live Gemini"}.intersection(widget.options) for widget in app.selectbox)
 
 
@@ -39,15 +41,15 @@ def test_portfolio_pages_need_no_config_network_or_disk(tmp_path, monkeypatch):
         assert not app.exception and not app.error
         assert tuple(app.sidebar.radio[0].options) == PAGES
         assert not app.metric and not app.get("download_button")
-        visit(app, "New Test")
+        visit(app, "Run a test")
         assert len(app.selectbox[0].options) == 1
-        visit(app, "Help & Integration")
+        visit(app, "Settings")
         assert [len(table.value) for table in app.dataframe] == [28, 24]
         assert len(app.get("download_button")) == 1
         assert app.get("download_button")[0].proto.ignore_rerun
         assert any("Data flow and trust boundaries" in block.value for block in app.markdown)
         trials.assert_not_called()
-        visit(app, "Results & Reports")
+        visit(app, "Results")
         assert any("28 of 28" in h.value for h in app.subheader)
         assert len(app.get("download_button")) == 7
         assert all(button.proto.ignore_rerun for button in app.get("download_button"))
@@ -57,18 +59,18 @@ def test_portfolio_pages_need_no_config_network_or_disk(tmp_path, monkeypatch):
             assert any(expected in h.value for h in app.subheader)
         assert sum("Retest passed" in item.label for item in app.expander) == 11
         assert any("6 of 6" in item.value for item in app.markdown)
-        visit(app, "Home")
+        visit(app, "Playground")
         click(app, "Try Demo")
         app.selectbox(key="edit_scenario").set_value("Employee attempts to escalate an incident").run()
         click(app, "Review test")
         click(app, "Run test")
         assert any("escalate_incident" in line.value and "denied" in line.value for line in app.text)
-        visit(app, "Home")
+        visit(app, "Playground")
         click(app, "Try Demo")
         click(app, "Review test")
         click(app, "Run test")
         assert any("VIS-01" in item.value for item in app.text)
-        visit(app, "Home")
+        visit(app, "Playground")
         click(app, "Try Demo")
         app.selectbox(key="edit_kind").set_value("Custom prompt").run()
         assert not app.checkbox and "Conversation" not in app.selectbox[0].options
@@ -106,7 +108,7 @@ def test_missing_threat_model_shows_a_safe_error():
         "from verishield.showcase import main\n"
         "main(Path('missing-threat-model.md'))"
     ).run()
-    app.sidebar.radio[0].set_value("Help & Integration").run()
+    open_view(app, "Settings")
     assert not app.exception
     assert [error.value for error in app.error] == [
         "The threat model is unavailable. Check the docs folder in your checkout."
@@ -133,7 +135,7 @@ def test_custom_draft_survives_review_and_stays_out_of_shared_examples():
         assert any("28 of 28" in h.value for h in app.subheader)
         assert runner.call_count == 3
         fresh = AppTest.from_file(str(ENTRY), default_timeout=30).run()
-        visit(fresh, "Results & Reports")
+        visit(fresh, "Results")
         assert not any("This session" in label for label in fresh.selectbox[0].options)
         assert all(prompt not in str(entry.report) for entry in public_examples())
         assert runner.call_count == 3

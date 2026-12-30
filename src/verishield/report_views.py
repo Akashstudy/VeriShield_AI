@@ -358,10 +358,11 @@ def _exports(current: Entry, entries: list[Entry]) -> None:
     other = next((e for e in entries if e.suite and (e.suite == SAFETY) != is_safety), None)
     chosen = (_safety_files(current.report, current.key) if is_safety
               else _evaluation_files(current.report, current.key))
-    with st.expander("Download this report"):
+    primary = "Safety evidence JSON" if is_safety else "Evaluation JSON"
+    _download_files({primary: chosen[primary]})
+    with st.expander("Additional export formats"):
         st.caption(current.label)
-        with st.container(horizontal=True):
-            _download_files(chosen)
+        _download_files({label: item for label, item in chosen.items() if label != primary})
     if other:
         with st.expander("Download quality and safety together"):
             st.caption("Includes the selected report and the latest companion report.")
@@ -459,7 +460,7 @@ def _activity(entries: list[Entry]) -> None:
 
 
 def results(*, public: bool) -> None:
-    st.title("Results & Reports")
+    st.subheader("Results")
     if not public:
         if "open_linked_run" in st.session_state:
             st.session_state.result_view = "Linked cases"
@@ -472,7 +473,7 @@ def results(*, public: bool) -> None:
             except ModuleNotFoundError as error:
                 if error.name != "argon2":
                     raise
-                st.info("Install the local portal extra to review Northstar events. See Help & Integration.")
+                st.info("Install the local portal extra to review Northstar events. See Settings.")
                 return
             show_activity(view)
             return

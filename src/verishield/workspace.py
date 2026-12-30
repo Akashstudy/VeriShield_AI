@@ -20,10 +20,12 @@ from .safety.fixtures import SUITE
 from .safety.harness import run_trials
 from .safety.report import assess
 
-HOME, NEW, RESULTS, HELP = PAGES = ("Home", "New Test", "Results & Reports", "Help & Integration")
+HOME, SECURITY, HELP = PAGES = ("Playground", "Security Tests", "Settings")
+NEW, RESULTS = "Run a test", "Results"
 DEMO = "Northstar demo assistant"
 LOCAL_APP = "Local application"
 CUSTOM = "Custom prompt"
+OUTCOMES = {"success": "Complete the request", "denied": "Deny the request", "help": "Show command help"}
 FULL = "northstar"
 TOOLS = "northstar-tool-use"
 SAFETY = SUITE.dataset_id
@@ -56,7 +58,9 @@ SCENARIOS = {
 
 def navigate(page: str, step: int = 1) -> None:
     """Callbacks run before Streamlit recreates the navigation widget."""
-    st.session_state.page = page
+    st.session_state.page = SECURITY if page in (NEW, RESULTS) else page
+    if page in (NEW, RESULTS):
+        st.session_state.test_view = page
     st.session_state.step = step
 
 
@@ -121,7 +125,7 @@ class Entry:
         if isinstance(self.report, SessionCheck):
             mode = f"Live {self.report.provider}" if self.report.live else "Mock"
             return f"This session · {mode} · {self.report.name}"
-        source = "Bundled example" if self.key.startswith("sample-") else f"Saved #{self.key}"
+        source = "Sample report" if self.key.startswith("sample-") else f"Saved on this computer #{self.key}"
         return f"{source} · {SUITES[self.suite]} · {self.time:%d %b %H:%M} UTC"
 
 

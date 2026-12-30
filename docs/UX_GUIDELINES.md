@@ -4,14 +4,7 @@ This document records the approved T2.5 design for the Streamlit workbench and p
 
 ## Information architecture and navigation
 
-Use the same four primary destinations in both entry points. Give first-time visitors a short route to a working demo, give developers a clear way to configure a test, and let reviewers inspect detailed evidence when they need it.
-
-| Destination | What belongs there |
-| --- | --- |
-| **Home** | Explain the product and the problem it solves. Lead with **Try Demo**. Use **Test Your AI Application** to explain current integration options and planned capabilities. Keep benchmark metrics in reports. |
-| **New Test** | Choose a target and test type, configure the check, then review and run it. Retain recommended scenarios and editable custom prompts. Place benchmark suites and the local mock conversation among test types. |
-| **Results & Reports** | Show the latest session result, saved local benchmark history and cached public examples as applicable. Put outcome summaries first, with case inspection, evidence, findings and matching exports available from the report. |
-| **Help & Integration** | Explain prerequisites and provider setup, define terms, and house the Benchmark Library and Threat Model. Describe the local JSON connector and label unsupported connections. |
+Use Playground, Security Tests and Settings in both entry points. Playground opens with a session-scoped Northstar conversation and demo identity. Security Tests contains the test runner and results. Settings contains local provider configuration, connection verification and reference material. Keep the active mode visible where prompts are sent. Public sessions use the mock provider.
 
 Use action buttons for the next step and keep the primary navigation available. Every completed test should offer **Start another test**. Keep **Back** available during setup and review so users can revise the current draft.
 

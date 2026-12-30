@@ -7,6 +7,12 @@ __pycache__/
 dist/
 build/
 .pytest_cache/
+.hypothesis/
+.mutmut-cache/
+mutants/
+.venvs/
+playwright-report/
+test-results/
 .mypy_cache/
 .ruff_cache/
 .coverage*

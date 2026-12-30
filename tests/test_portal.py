@@ -6,6 +6,7 @@ from secrets import token_urlsafe
 from unittest.mock import patch
 
 import pytest
+from ui_navigation import open_view
 from streamlit.testing.v1 import AppTest
 
 from verishield.accounts import ExpiredSession, guest, set_password, sign_in
@@ -200,7 +201,7 @@ def test_staff_and_reviewer_entry_points(accounts):
     click(staff, "Sign out")
     assert "portal" not in staff.session_state and "messages" not in staff.session_state
     app = AppTest.from_file(str(ROOT / "dashboard.py"), default_timeout=25).run()
-    app.sidebar.radio[0].set_value("Results & Reports").run()
+    open_view(app, "Results")
     app.radio(key="result_view").set_value("Security activity").run()
     with connect(path) as db:
         denied = db.execute("SELECT event_id FROM events WHERE outcome='denied'").fetchone()[0]

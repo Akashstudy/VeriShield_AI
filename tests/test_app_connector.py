@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import pytest
 import streamlit as st
+from ui_navigation import open_view
 from streamlit.testing.v1 import AppTest
 
 from verishield.app_connector import ConnectionFailure, LocalConnector, MAX_BYTES, PATH
@@ -158,7 +159,7 @@ def click(app, label):
 
 def new_test(entry="dashboard.py"):
     app = AppTest.from_file(str(ROOT / entry), default_timeout=30).run()
-    app.sidebar.radio[0].set_value("New Test").run()
+    open_view(app, "Run a test")
     assert not app.exception
     return app
 
@@ -222,10 +223,10 @@ def test_guided_application_flow(service, monkeypatch, tmp_path, status, expecte
         assert failed.error and not failed.checks and not failed.responses
         click(app, "Return to connection setup")
         assert any(b.label == "Verify connection" for b in app.button)
-        app.sidebar.radio[0].set_value("Results & Reports").run()
+        open_view(app, "Results")
         assert not app.exception and "Execution error" in app.error[0].value
     else:
-        assert not app.error and app.sidebar.radio[0].value == "Results & Reports"
+        assert not app.error and app.sidebar.radio[0].value == "Security Tests" and app.radio(key="test_view").value == "Results"
         assert any(t.value == ANSWER["answer"] for t in app.text)
         assert any("helpdesk" in t.value for t in app.text)
         if expected == "success":

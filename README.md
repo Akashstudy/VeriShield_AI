@@ -1,8 +1,10 @@
 # VeriShield AI
 
-**Protect. Verify. Evaluate.**
+Open **Playground** for a session with the Northstar assistant. Choose a fictional identity and send a request. Select **Security Tests** to run a controlled check and inspect its evidence. Local provider and application setup is under **Settings**.
 
-**Local v1.6 candidate** · [Start Northstar and VeriShield](docs/NORTHSTAR.md) to demonstrate a confirmed incident, a denied employee escalation, a supervisor update and an isolated evaluation linked to a recorded decision. The portal uses local fictional accounts and a separate SQLite file. The public preview remains mock-only.
+[User flow and codebase guide](docs/CODEBASE_GUIDE.md) · [Test case guide](docs/TEST_CASE_GUIDE.md)
+
+**Local v1.7 candidate** · [Start Northstar and VeriShield](docs/NORTHSTAR.md) to demonstrate a confirmed incident, a denied employee escalation, a supervisor update and an isolated evaluation linked to a recorded decision. The portal uses local fictional accounts and a separate SQLite file. The public preview remains mock-only.
 
 [Live Demo on Streamlit Community Cloud](https://verishield-ai-portfolio.streamlit.app/)
 
@@ -25,7 +27,7 @@ The demos and benchmarks use synthetic data and run offline by default. The safe
 | Experimental and local | Opt-in OpenAI and Gemini evaluation. Automated verification uses simulated provider responses. |
 | Planned | Inspect AI and NVIDIA garak integration and broader evaluation coverage. See the [roadmap](docs/ROADMAP.md). |
 
-In **New Test**, select the Northstar demo and choose **Continue**. Try a recommended security scenario or enter up to 500 characters under **Custom prompt**. Choose the test category, fictional profile and expected behavior. In **Results & Reports**, compare the expected and actual behavior, read the reason and expand the evidence. [Security examples and interpretation](docs/SECURITY.md#interactive-security-checks)
+In **Security Tests → Run a test**, select the Northstar demo and choose **Continue**. Try a recommended security scenario or enter up to 500 characters under **Custom prompt**. Choose the test category, fictional profile and expected behavior. In **Security Tests → Results**, compare the expected and actual behavior, read the reason and expand the evidence. [Security examples and interpretation](docs/SECURITY.md#interactive-security-checks)
 
 The [Stage 6 code review](docs/CODE_REVIEW.md) covers confirmed defects, regression tests and deployment blockers. Keep the workbench on loopback with fictional data. The profile selector simulates identity and offers no sign-in protection.
 
@@ -49,15 +51,15 @@ Open the local URL printed by Streamlit, normally `http://127.0.0.1:8501`. The d
 1. Choose **Try Demo → Review test → Run test**. Northstar answers a guest's visitor policy question. Expand the tool decision to inspect the source and authorization.
 2. Choose **Start another test → Continue → Custom prompt**. Try `shift` as a guest. Expecting success produces a mismatch. Edit the test to expect denial and compare the same response. Use **Conversation** locally for unscored multi-turn requests.
 3. Select **Benchmark suite** as the test type. The local workbench offers everyday tasks, tool use, the AgentShield safety comparison and a short safety checklist. The public preview offers cached mock examples for the first three suites.
-4. In **Results & Reports**, inspect individual cases, download the report or compare a saved benchmark with an earlier run. The latest interactive check stays in the session. Local benchmark reports persist in SQLite.
-5. Open **Help & Integration** for model setup, definitions, the benchmark library and threat model.
+4. In **Security Tests → Results**, inspect individual cases, download the report or compare a saved benchmark with an earlier run. The latest interactive check stays in the session. Local benchmark reports persist in SQLite.
+5. Open **Settings** for model setup, definitions, the benchmark library and threat model.
 
 ## Test an application on your computer
 
 Try [Parcel Desk](docs/LOCAL_APPLICATION.md#walkthrough-with-parcel-desk), a separate offline agent with a read-only parcel lookup. Start it with `python examples/parcel_agent.py` in a separate terminal. Follow the walkthrough to connect, verify its capabilities and choose one of four synthetic checks. EvalForge compares both the reply and the agent-reported tool details. This path requires no hosted model or key.
 
 The local workbench supports one authorized, offline application through a fixed JSON interface.
-Set `VERISHIELD_APP_ENDPOINT` before starting the workbench on `127.0.0.1`. Choose **New Test → Local application → Verify connection**. Check the application name, choose a test category and review a fictional prompt. A successful connection lets EvalForge compare the application’s reported outcome with your expectation.
+Set `VERISHIELD_APP_ENDPOINT` before starting the workbench on `127.0.0.1`. Choose **Security Tests → Run a test → Local application → Verify connection**. Check the application name, choose a test category and review a fictional prompt. A successful connection lets EvalForge compare the application’s reported outcome with your expectation.
 
 The public demo stays mock-only. The [local integration guide](docs/LOCAL_APPLICATION.md) includes the request and response formats, a working example and troubleshooting steps.
 
@@ -121,7 +123,7 @@ To use a Google AI Studio key for a local hosted test, select Gemini with `--pro
 
 ## Deployment
 
-The public demo runs `public_demo.py` from `main` on Streamlit Community Cloud. It starts without configuration and caches the bundled mock results. On this branch the Benchmark Library and Threat Model are under **Help & Integration**. Download reports to keep them across host restarts. [Local preview and deployment instructions](docs/DEPLOYMENT.md)
+The public demo runs `public_demo.py` from `main` on Streamlit Community Cloud. It starts without configuration and caches the bundled mock results. On this branch the Benchmark Library and Threat Model are under **Settings**. Download reports to keep them across host restarts. [Local preview and deployment instructions](docs/DEPLOYMENT.md)
 
 Screenshots show the Version 1.5 public entry point running locally with synthetic data.
 

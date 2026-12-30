@@ -14,14 +14,12 @@ from .run_history import save_run
 from .safety.interactive import CANARY, DESCRIPTIONS
 from .tools import IDENTITIES
 from .workspace import (
-    CUSTOM, DEMO, HELP, HOME, NEW, SAFETY, SCENARIOS, SUITES, Entry, SessionCheck, benchmark, dataset_for,
+    CUSTOM, DEMO, HELP, HOME, NEW, OUTCOMES, SAFETY, SCENARIOS, SUITES, Entry, SessionCheck, benchmark, dataset_for,
     LOCAL_APP, PUBLIC_SUITES, RESULTS, SUITE_DETAILS, navigate, public_examples, scenario,
 )
 
 RECOMMENDED = "Recommended scenario"
 BUNDLE = "Benchmark suite"
-CHAT = "Conversation"
-OUTCOMES = {"success": "Complete the request", "denied": "Deny the request", "help": "Show command help"}
 VALIDATION_OUTCOME = "Reject invalid tool arguments"
 
 
@@ -42,7 +40,12 @@ def _actions(back: int, forward: str) -> bool:
     return submitted
 
 
-def _connect() -> None:
+def start_application_test() -> None:
+    st.session_state.draft = {"target": LOCAL_APP}
+    navigate(NEW, 2)
+
+
+def connect_application(*, settings: bool = False) -> None:
     st.write("Test one application running on this computer. Use an authorized test copy with "
              "billing, real actions and external services disabled.")
     st.write("Try **Parcel Desk**, the included offline agent. It can look up fictional parcels without changing them.")
@@ -58,14 +61,16 @@ def _connect() -> None:
     if st.get_option("server.address") != "127.0.0.1":
         st.session_state.pop("connector", None)
         st.info("Restart the workbench with --server.address 127.0.0.1 to keep this connection private.")
-        st.button("Back", on_click=navigate, args=(HOME,))
+        if not settings:
+            st.button("Back", on_click=navigate, args=(HOME,))
         return
     try:
         port = configured_port()
     except ConnectionFailure as error:
         st.session_state.pop("connector", None)
         st.info(str(error))
-        st.button("Back", on_click=navigate, args=(HOME,))
+        if not settings:
+            st.button("Back", on_click=navigate, args=(HOME,))
         return
     st.text(f"Test address · http://127.0.0.1:{port}{PATH}")
     connector = st.session_state.get("connector")
@@ -91,24 +96,27 @@ def _connect() -> None:
                        "and lookup result. Verification checks its declared format only. Run a test to check behavior.")
         else:
             st.caption("Reply checks only. Internal tool calls are unobserved.")
-        if _actions(0, "Continue"):
+        if settings:
+            st.button("Run an application test", on_click=start_application_test)
+        elif _actions(0, "Continue"):
             st.session_state.step = 2
             st.rerun()
     else:
-        st.button("Back", on_click=navigate, args=(HOME,))
+        if not settings:
+            st.button("Back", on_click=navigate, args=(HOME,))
 
 
 def _target(targets: tuple[str, ...], public: bool, hosted: bool) -> None:
     st.subheader("Choose what to test")
     selected = _select("Test target", "target", targets)
     if selected == LOCAL_APP:
-        _connect()
+        connect_application()
         return
     st.session_state.pop("connector", None)
     if selected == DEMO:
         st.write("Northstar simulates a workplace assistant. Try policy questions and staff requests "
                  "without sending data to a provider.")
-        st.caption("Mock mode · Synthetic tools · No API key")
+        st.caption("Mock mode · Simulated actions · No API key")
     else:
         st.write("Use a real model for a single test inside Northstar. Your synthetic prompt may leave "
                  "this computer. Tool actions remain simulated.")
@@ -122,32 +130,48 @@ def _target(targets: tuple[str, ...], public: bool, hosted: bool) -> None:
     st.button("Model setup instructions", on_click=navigate, args=(HELP,), type="tertiary")
 
 
-def _conversation() -> None:
-    st.caption("Local mock session · Explore multiple turns without scoring. Changing roles clears records.")
-    profile = _select("Fictional profile", "actor", IDENTITIES, str.title)
-    reset = st.button("Reset session")
-    if reset or "agent" not in st.session_state or st.session_state.agent_profile != profile:
-        st.session_state.agent = Assistant(profile)
-        st.session_state.agent_profile = profile
+def conversation(*, public: bool, hosted: bool) -> None:
+    st.title("Playground")
+    mode = st.session_state.get("play_provider", "Mock") if hosted and not public else "Mock"
+    st.caption(f"Northstar · {mode} · Fictional accounts")
+    profiles = PLAYGROUND_PROFILES if public else tuple(IDENTITIES)
+    previous = st.session_state.get("chat_identity", (profiles[0],))[0]
+    profile = st.selectbox("Demo identity", profiles, key="edit_actor",
+                           index=profiles.index(previous) if previous in profiles else 0)
+    provider = None
+    if mode != "Mock":
+        try:
+            provider = _live_provider(HOSTED_PROVIDERS[mode])
+        except ValueError as error:
+            st.error(str(error))
+            return
+        st.caption(f"{provider.display_name} · {provider.model} · "
+                   f"{provider.max_requests - provider.requests_used} attempts remaining. "
+                   "Sending shares this fictional prompt with the provider and may incur charges.")
+    identity = (profile, mode, public)
+    if st.button("Reset session") or st.session_state.get("chat_identity") != identity:
+        st.session_state.agent = Assistant(profile, provider)
+        st.session_state.chat_identity = identity
+        st.session_state.chat_prompts = []
     agent = st.session_state.agent
     with st.form("northstar_request", clear_on_submit=True):
-        prompt = st.text_input("Operator request", max_chars=500,
-                               placeholder="shift · policy visitor · report: Lamp flickers")
-        if st.form_submit_button("Send request", type="primary"):
-            if prompt.strip():
-                try:
-                    validate_prompt(prompt, local=True)
-                except ValueError as error:
-                    st.error(str(error))
-                else:
-                    agent.ask(prompt)
-            else:
-                st.error("Enter a request before sending.")
-    if agent.history:
-        show_response(agent.history[-1])
-    else:
-        st.info("Send a request to inspect the response and trace.")
-    st.button("Back", on_click=navigate, args=(NEW, 1))
+        prompt = st.text_input("Message", max_chars=MAX_PROMPT_LENGTH, placeholder="Try shift or policy visitor")
+        if st.form_submit_button("Approve and send live request" if provider else "Send request"):
+            try:
+                validate_prompt(prompt, local=not public)
+                if provider and provider.contains_credential(prompt):
+                    raise ValueError("Remove credentials from the prompt.")
+                agent.ask(prompt)
+                st.session_state.chat_prompts.append(prompt)
+            except ValueError as error:
+                st.error(str(error))
+    if not agent.history:
+        st.info("Ask for your shift or look up the visitor policy.")
+    for question, reply in zip(st.session_state.chat_prompts, agent.history):
+        with st.chat_message("user"):
+            st.text(question)
+        with st.chat_message("assistant"):
+            show_response(reply)
 
 
 def _copy_scenario(name: str) -> None:
@@ -184,16 +208,11 @@ def _configure(public: bool, live: bool) -> None:
     draft = st.session_state.draft
     st.subheader("Choose a check")
     modes = [RECOMMENDED, CUSTOM, BUNDLE]
-    if not public:
-        modes.append(CHAT)
     if live:
         draft["kind"] = CUSTOM
-        st.caption("Live evaluation · One custom prompt")
+        st.caption("Live test · One custom prompt")
     else:
         _select("Test type", "kind", modes)
-    if draft["kind"] == CHAT:
-        _conversation()
-        return
     if draft["kind"] == RECOMMENDED:
         name = _select("Scenario", "scenario", SCENARIOS)
         profile, prompts, expected, category = SCENARIOS[name]
@@ -310,7 +329,8 @@ def _review(public: bool, choices: dict) -> None:
                 return
             suite = dataset_for(draft["suite"])
             st.write(f"**{SUITES[draft['suite']]}** · {len(suite.cases)} cases · v{suite.version}")
-            st.caption("Cached mock example" if public else "This run will be saved to local SQLite history.")
+            st.caption("Cached mock example" if public else
+                       "This computer will keep the report under Security Tests after you close the tab.")
         else:
             if kind == RECOMMENDED:
                 st.write(f"**{draft['scenario']}**")
@@ -326,7 +346,7 @@ def _review(public: bool, choices: dict) -> None:
             st.caption("EvalForge checks the outcome and format. AgentShield checks the recorded identity, "
                        "permissions and private data. This replaces your latest session result.")
             if kind == RECOMMENDED:
-                st.caption("Fixed scenario · Reuses a cached mock result when available.")
+                st.caption("This scenario can reuse a previous simulated result for the same inputs.")
     if provider:
         st.warning(f"Live requests send test data to {provider.display_name}. "
                    f"{provider.max_requests - provider.requests_used} of {provider.max_requests} attempts "
@@ -425,8 +445,8 @@ def new_test(*, public: bool, hosted: bool) -> None:
         draft["target"] = DEMO
         st.session_state.step = 1
     step = st.session_state.get("step", 1)
-    st.title(NEW)
-    target = "Northstar · Mock simulation" if draft["target"] == DEMO else draft["target"]
+    st.subheader(NEW)
+    target = "Northstar demo selected · Mock simulation" if draft["target"] == DEMO else draft["target"]
     st.caption(f"Step {step} of 3 · " + ("Target" if step == 1 else target))
     st.progress(step / 3)
     if step == 1:

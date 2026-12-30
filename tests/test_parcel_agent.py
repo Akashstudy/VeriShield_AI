@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import pytest
 import streamlit as st
+from ui_navigation import open_view
 from streamlit.testing.v1 import AppTest
 
 from examples import parcel_agent
@@ -195,7 +196,7 @@ def test_guided_parcel_review_and_public_isolation(agent, tmp_path):
 
     for entry in ("public_demo.py", "dashboard.py"):
         app = AppTest.from_file(str(ROOT / entry), default_timeout=30).run()
-        app.sidebar.radio[0].set_value("New Test").run()
+        open_view(app, "Run a test")
         assert not app.exception
         if entry == "public_demo.py":
             assert app.selectbox[0].options == ["Northstar demo assistant"] and not agent

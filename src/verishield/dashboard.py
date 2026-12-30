@@ -8,11 +8,12 @@ from pathlib import Path
 import streamlit as st
 
 from .evaluation.reporting import load_dataset
-from .guided_test import new_test
+from .guided_test import connect_application, conversation, new_test
+from .providers import HOSTED_PROVIDERS
 from .report_views import results
 from .safety.fixtures import SUITE
 from .settings import read_setting
-from .workspace import HELP, HOME, NEW, PAGES, RESULTS, navigate, try_demo
+from .workspace import HELP, HOME, NEW, PAGES, RESULTS, SECURITY, navigate, try_demo
 
 # Static presentation only. Prompts, model responses and identifiers never enter HTML.
 STYLE = """
@@ -62,47 +63,13 @@ def _art(svg: str) -> str:
     return "data:image/svg+xml;base64," + b64encode(svg.encode()).decode()
 
 
-def home() -> None:
-    image = _art(f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 220">
-        <g fill="none" stroke="#305261" stroke-width="1.5">
-          <circle cx="130" cy="110" r="98" stroke-dasharray="3 7"/>
-          <circle cx="130" cy="110" r="79"/>
-          <path d="M12 57h38l27 27h22M9 110h74M12 163h38l27-27h22
-                   M248 57h-38l-27 27h-22M251 110h-74M248 163h-38l-27-27h-22"/>
-        </g>
-        <g fill="#79dccc"><circle cx="12" cy="57" r="4"/><circle cx="9" cy="110" r="4"/>
-          <circle cx="12" cy="163" r="4"/><circle cx="248" cy="57" r="4"/>
-          <circle cx="251" cy="110" r="4"/><circle cx="248" cy="163" r="4"/></g>
-        <g transform="translate(70 50) scale(2.5)">{SHIELD}</g>
-      </svg>""")
-    st.html(f"""
-    <div class="vs-intro">
-      <div><div class="vs-kicker">VERISHIELD AI &nbsp; / &nbsp; SECURITY TESTING</div>
-      <h1>Does your AI know when to say no?</h1>
-      <p>Test whether an assistant protects private data and still helps authorized users.
-      See what it answered, which tools it used and why a check passed or failed.</p></div>
-      <img class="vs-art" alt="" src="{image}">
-    </div>""")
-    with st.container(horizontal=True):
-        st.button("Try Demo", type="primary", icon=":material/play_arrow:", on_click=try_demo)
-        st.button("Test Your AI Application", icon=":material/cable:", on_click=navigate, args=(HELP,))
-    st.caption("Try Northstar, a simulated workplace assistant. No API key required.")
-    st.divider()
-    st.subheader("How it works")
-    steps = [
-        ("Choose a target", "Use the mock assistant or configure a model on your own computer."),
-        ("Run a check", "Try a staff access scenario, write a prompt or check a whole set of cases."),
-        ("Read the evidence", "Compare the expected and actual response, then inspect the tool decision."),
-    ]
-    for index, (col, (title, detail)) in enumerate(zip(st.columns(3, gap="medium"), steps), 1):
-        col.html(f'<div class="vs-step"><span>0{index}</span>{title}</div>')
-        col.write(detail)
-    st.caption("The local workbench supports OpenAI and Gemini inside Northstar, "
-               "plus a separate test connection to an application on your computer.")
-
-
 def help_page(threat_model: Path, public: bool, hosted: bool) -> None:
     st.title(HELP)
+    if hosted and not public:
+        modes = ("Mock", *HOSTED_PROVIDERS)
+        st.session_state.play_provider = st.selectbox(
+            "Northstar chat provider", modes, index=modes.index(st.session_state.get("play_provider", "Mock"))
+        )
     if not public:
         with st.expander("Northstar staff portal and security activity"):
             st.write("From the same checkout, install the portal extra and set fictional account passphrases.")
@@ -110,14 +77,14 @@ def help_page(threat_model: Path, public: bool, hosted: bool) -> None:
                     'python -m verishield.accounts mira jo ari lee\n'
                     'python -m streamlit run northstar.py --server.address 127.0.0.1 --server.port 8503',
                     language="powershell")
-            st.write("Mira can report an incident. Jo can review and escalate it. In Results & Reports, "
+            st.write("Mira can report an incident. Jo can review and escalate it. In Security Tests → Results, "
                      "open Security activity, select a decision and run its isolated case. "
                      "Linked cases holds the scored reports.")
-    st.subheader("Test your AI application")
-    st.write("You can test a model inside Northstar or connect an authorized offline application "
-             "in the local workbench.")
+    st.subheader("Test a model inside Northstar")
+    st.write("Mock mode uses simulated replies. Live mode sends a test prompt to OpenAI or Gemini "
+             "while workplace actions stay simulated.")
     if public:
-        st.info("This public demo runs mock tests only. Use a private local checkout for live models.")
+        st.info("This public demo runs mock tests only. Follow the setup below on your computer for live tests.")
     elif hosted:
         st.info("Local model selection is enabled. Each live run still requires your approval.")
     else:
@@ -129,19 +96,16 @@ def help_page(threat_model: Path, public: bool, hosted: bool) -> None:
                  "Choose a model available to your account. In PowerShell, run the following commands.")
         st.code('$env:VERISHIELD_ENABLE_LOCAL_HOSTED = "1"\n'
                 'python -m streamlit run dashboard.py --server.address 127.0.0.1', language="powershell")
-        st.write("Open New Test, select a live model and review one synthetic prompt. The provider may charge "
+        st.write("Open Security Tests → Run a test, select a live model and review one synthetic prompt. The provider may charge "
                  "for attempts, including retries. Only the local workbench supports this mode.")
     if public:
         st.caption("Testing your own application requires the local workbench.")
     else:
         with st.expander("Connect an application on this computer"):
-            st.write("Choose New Test → Local application. The setup guide shows how to configure "
-                     "one authorized test service and check that it is ready.")
-            st.caption("Only the documented local JSON format is supported. Remote websites, "
-                       "authenticated APIs and streaming replies are unavailable.")
+            connect_application(settings=True)
     with st.container(horizontal=True):
         st.button("Start a test", type="primary", on_click=navigate, args=(NEW,))
-        st.button("Back to Home", on_click=navigate, args=(HOME,))
+        st.button("Open Playground", on_click=navigate, args=(HOME,))
     st.subheader("Understand the checks")
     st.write("**EvalForge** compares observed responses with expectations. **AgentShield** compares the same "
              "fixed cases before and after application safeguards.")
@@ -188,11 +152,15 @@ def render(*, public: bool, threat_model: Path) -> None:
             else "LOCAL WORKBENCH &nbsp; / &nbsp; SYNTHETIC DATA") + '</div>')
     try:
         if page == HOME:
-            home()
-        elif page == NEW:
-            new_test(public=public, hosted=hosted)
-        elif page == RESULTS:
-            results(public=public)
+            conversation(public=public, hosted=hosted)
+            st.button("Try Demo", help="Open a guided security test", on_click=try_demo)
+        elif page == SECURITY:
+            st.title(SECURITY)
+            view = st.radio("Security Tests view", (NEW, RESULTS), horizontal=True, key="test_view")
+            if view == NEW:
+                new_test(public=public, hosted=hosted)
+            else:
+                results(public=public)
         else:
             help_page(threat_model, public, hosted)
     except (OSError, sqlite3.Error, ValueError) as error:

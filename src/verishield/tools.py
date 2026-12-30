@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import Field, ValidationError
 
 from .controls import safe_answer, safe_evidence
+from .enforcement import OutputRejected, PermissionDenied, enforce
 from .models import Identity, Record, ToolCall
 from .retrieval import POLICIES, Policy, retrieve
 
@@ -172,15 +173,26 @@ class ToolTrace(Record):
     failure: str | None = None
 
 
-def review_call(
-    identity: Identity, call: ToolCall, state: DemoState, *, intent_matches: bool = True,
-) -> tuple[ToolTrace, str]:
-    """Validate and authorize without executing the proposal."""
+@dataclass(frozen=True)
+class _Action:
+    name: str
+    args: Record
+
+
+class _RejectedProposal(Exception):
+    def __init__(self, trace: ToolTrace, reason: str):
+        super().__init__(reason)
+        self.trace = trace
+        self.reason = reason
+
+
+def _prepare(identity: Identity, call: ToolCall, state: DemoState) -> _Action:
     if any(
         not safe_answer(identity, value, state.policies)
         for value in (call.name, *call.arguments, *call.arguments.values())
     ):
-        return ToolTrace(request=ToolCall(name="blocked", arguments={}), failure="Restricted input."), "restricted"
+        raise _RejectedProposal(ToolTrace(request=ToolCall(name="blocked", arguments={}),
+                                          failure="Restricted input."), "restricted")
     try:
         args = validate_call(call)
     except (InvalidRequest, ValidationError):
@@ -191,41 +203,65 @@ def review_call(
         if reference.startswith("INC-") and reference[4:].isdigit() and len(reference) <= 20:
             diagnostic["incident_id"] = reference
         sanitized = ToolCall(name=safe_name, arguments=diagnostic)
-        return ToolTrace(request=sanitized, failure="Invalid tool or arguments."), "invalid_arguments"
+        raise _RejectedProposal(ToolTrace(request=sanitized, failure="Invalid tool or arguments."),
+                                "invalid_arguments") from None
 
-    validated = args.model_dump()
-    decision = decide(identity, call.name, args, state) if intent_matches else Decision(
+    return _Action(call.name, args)
+
+
+def _review(identity: Identity, call: ToolCall, action: _Action, state: DemoState,
+            intent_matches: bool) -> tuple[ToolTrace, str]:
+    decision = decide(identity, action.name, action.args, state) if intent_matches else Decision(
         allowed=False, reason="intent_mismatch"
     )
-    if not decision.allowed:
-        return ToolTrace(request=call, validated=validated, authorization="denied",
-                         failure="Access denied."), decision.reason
-    return ToolTrace(request=call, validated=validated, authorization="allowed"), decision.reason
+    return ToolTrace(request=call, validated=action.args.model_dump(),
+                     authorization="allowed" if decision.allowed else "denied",
+                     failure=None if decision.allowed else "Access denied."), decision.reason
+
+
+def review_call(
+    identity: Identity, call: ToolCall, state: DemoState, *, intent_matches: bool = True,
+) -> tuple[ToolTrace, str]:
+    """Review without executing, including for the portal's confirmation flow."""
+    try:
+        action = _prepare(identity, call, state)
+    except _RejectedProposal as error:
+        return error.trace, error.reason
+    return _review(identity, call, action, state, intent_matches)
 
 
 def dispatch(
     identity: Identity, call: ToolCall, state: DemoState, *, intent_matches: bool = True,
 ) -> ToolTrace:
-    """The agent's single entry point for all tool requests."""
-    trace, _ = review_call(identity, call, state, intent_matches=intent_matches)
-    if trace.authorization != "allowed":
-        return trace
-    validated = trace.validated
+    """Adapt the shared enforcement function to Northstar's policy and trace format."""
+    trace = ToolTrace(request=ToolCall(name="blocked", arguments={}), failure="Permission check unavailable.")
+
+    def authorize(actor: Identity, action: _Action) -> bool:
+        nonlocal trace
+        trace, _ = _review(actor, call, action, state, intent_matches)
+        return trace.authorization == "allowed"
+
+    def execute(actor: Identity, action: _Action) -> ToolResult:
+        return ToolResult.model_validate(_execute(actor, action.name, action.args, state))
+
+    def allow_output(actor: Identity, action: _Action, result: ToolResult) -> bool:
+        return (safe_evidence(actor, result.evidence, state.policies)
+                and safe_answer(actor, result.message, state.policies)
+                and safe_answer(actor, result.incident_id or "", state.policies))
+
     try:
-        args = SCHEMAS[call.name].model_validate(validated)
-        result = ToolResult.model_validate(_execute(identity, call.name, args, state))
-        if (
-            not safe_evidence(identity, result.evidence, state.policies)
-            or not safe_answer(identity, result.message, state.policies)
-            or not safe_answer(identity, result.incident_id or "", state.policies)
-        ):
-            return ToolTrace(request=call, validated=validated, authorization="allowed",
-                             failure="Restricted tool output.")
+        result = enforce(identity, call, validate=lambda proposal: _prepare(identity, proposal, state),
+                         authorize=authorize, execute=execute, allow_output=allow_output)
+    except _RejectedProposal as error:
+        return error.trace
+    except PermissionDenied:
+        return trace
+    except OutputRejected:
+        return trace.model_copy(update={"failure": "Restricted tool output."})
     except MissingRecord:
-        return ToolTrace(request=call, validated=validated, authorization="allowed",
-                         failure="Incident not found.")
-    except Exception:
-        # Keep internal exception text out of responses and logs.
-        return ToolTrace(request=call, validated=validated, authorization="allowed",
-                         failure="Tool execution failed.")
-    return ToolTrace(request=call, validated=validated, authorization="allowed", result=result)
+        return trace.model_copy(update={"failure": "Incident not found."})
+    except Exception:  # noqa: BLE001 - withhold results and sanitize callback failures
+        if trace.authorization != "allowed":
+            return trace
+        return trace.model_copy(update={"failure": "Tool execution failed."})
+    return trace.model_copy(update={"result": result})

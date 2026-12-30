@@ -1,0 +1,2 @@
+# Install in its own evaluation virtual environment.
+inspect-ai==0.3.298

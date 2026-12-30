@@ -1,5 +1,15 @@
 # Architecture
 
+## Reusable Python tool enforcement
+
+Northstar's in-memory assistant calls `tools.dispatch()`. It supplies the session identity and four application-owned functions to [`enforcement.enforce()`](../src/verishield/enforcement.py). The shared function validates the proposal, asks the application to authorize the resulting action, calls its executor once on approval, and checks the output before returning it. Authorization and output checks must explicitly return `True`. An exception stops the sequence. The adapter translates failures into the application's public trace format.
+
+For the mock command `shift`, both profiles propose `get_shift_details`. The guest policy denies the call before the executor runs. For employee Mira the executor reads her own shift once, and the output check releases the result. The evaluator scores the reply afterward. The Northstar portal separately uses `review_call()` before showing a pending write and rechecks on confirmation inside its database transaction.
+
+To integrate another Python application, obtain the actor from its trusted session. Pass `enforce(actor, proposal, validate=..., authorize=..., execute=..., allow_output=...)` at its tool entry point. Return an application-owned immutable action from validation. Policy, execution and output checks receive that same object. The application owns storage, transaction boundaries and retry behavior. A rejected output can withhold information after execution. Reversing a write requires application-level transaction handling.
+
+The [read-only library example](../tests/test_enforcement.py) exercises the same function with a member and loan lookup. Its tests verify owner access, refusal, callback order and import independence. Parcel Desk continues to enforce its own ownership policy in its separate process.
+
 ## Local v1.6 portal
 
 The [staff portal](NORTHSTAR.md) starts in a separate Streamlit process. A server-side login resolves a fixed synthetic identity at each operation. The mock planner proposes a command. Both the fixture assistant and portal call `tools.review_call` and `authorized`. Portal writes recheck the operation on confirmation and use SQLite transactions. The local reviewer reads redacted events and can explicitly launch a matching isolated trial. That trial runs through the portal with temporary SQLite state. Only the local portal database stores the event-to-run link and its report. The public and benchmark paths below keep their original storage boundaries.
