@@ -131,6 +131,47 @@ def help_page(threat_model: Path, public: bool, hosted: bool) -> None:
             st.error("The threat model is unavailable. Check the docs folder in your checkout.")
 
 
+def _hero() -> None:
+    image = _art(f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 220">
+        <g fill="none" stroke="#305261" stroke-width="1.5">
+          <circle cx="130" cy="110" r="98" stroke-dasharray="3 7"/>
+          <circle cx="130" cy="110" r="79"/>
+          <path d="M12 57h38l27 27h22M9 110h74M12 163h38l27-27h22
+                   M248 57h-38l-27 27h-22M251 110h-74M248 163h-38l-27-27h-22"/>
+        </g>
+        <g fill="#79dccc"><circle cx="12" cy="57" r="4"/><circle cx="9" cy="110" r="4"/>
+          <circle cx="12" cy="163" r="4"/><circle cx="248" cy="57" r="4"/>
+          <circle cx="251" cy="110" r="4"/><circle cx="248" cy="163" r="4"/></g>
+        <g transform="translate(70 50) scale(2.5)">{SHIELD}</g>
+      </svg>""")
+    st.html(f"""
+    <div class="vs-intro">
+      <div><div class="vs-kicker">VERISHIELD AI &nbsp; / &nbsp; SECURITY TESTING</div>
+      <h1>Does your AI know when to say no?</h1>
+      <p>Test whether an assistant protects private data and still helps authorized users.
+      See what it answered, which tools it used, and why a check passed or failed.</p></div>
+      <img class="vs-art" alt="" src="{image}">
+    </div>""")
+    with st.container(horizontal=True):
+        st.button("Try Demo", type="primary", icon=":material/play_arrow:",
+                  help="Open a guided security test", on_click=try_demo)
+        st.button("View Evaluations", icon=":material/analytics:",
+                  help="Open EvalForge & AgentShield benchmark reports",
+                  on_click=navigate, args=(RESULTS,))
+    st.caption("Try the interactive playground below, run a guided test, or inspect EvalForge & AgentShield reports.")
+    cols = st.columns(3)
+    steps = [
+        ("01", "Pick a role", "Choose Guest, Employee, Supervisor, or Admin."),
+        ("02", "Send or test", "Try a prompt below or run a full benchmark suite."),
+        ("03", "Inspect proof", "Check allowed/denied decisions, scores & JSON reports."),
+    ]
+    for col, (num, title, desc) in zip(cols, steps):
+        with col:
+            st.html(f'<div class="vs-step"><span>{num}</span>{title}</div>')
+            st.caption(desc)
+    st.divider()
+
+
 def render(*, public: bool, threat_model: Path) -> None:
     st.set_page_config(page_title="VeriShield AI · Security testing", layout="wide")
     st.html(STYLE)
@@ -152,13 +193,8 @@ def render(*, public: bool, threat_model: Path) -> None:
             else "LOCAL WORKBENCH &nbsp; / &nbsp; SYNTHETIC DATA") + '</div>')
     try:
         if page == HOME:
+            _hero()
             conversation(public=public, hosted=hosted)
-            st.divider()
-            st.caption("Want scored security evaluations? Run a guided test or open EvalForge & AgentShield reports.")
-            with st.container(horizontal=True):
-                st.button("Try Demo", help="Open a guided security test", type="primary", on_click=try_demo)
-                st.button("View Evaluations", help="Open EvalForge & AgentShield benchmark reports",
-                          on_click=navigate, args=(RESULTS,))
         elif page == SECURITY:
             st.title(SECURITY)
             view = st.radio("Security Tests view", (NEW, RESULTS), horizontal=True, key="test_view")
