@@ -130,14 +130,25 @@ def _target(targets: tuple[str, ...], public: bool, hosted: bool) -> None:
     st.button("Model setup instructions", on_click=navigate, args=(HELP,), type="tertiary")
 
 
+ROLE_SUMMARIES = {
+    "guest": "Guest · Can read public visitor policy only. Staff tools like shifts and reports are blocked.",
+    "employee": "Employee · Can check own shift, confirm attendance, and file or check own incident reports.",
+    "supervisor": "Supervisor · Can do everything an employee can, plus view and escalate incidents.",
+    "administrator": "Administrator · Full fictional staff permissions for testing.",
+}
+
+
 def conversation(*, public: bool, hosted: bool) -> None:
     st.title("Playground")
+    st.write("Test how an AI assistant checks permissions before taking any action. "
+             "Pick a fictional role below and send a message to see what gets allowed or blocked.")
     mode = st.session_state.get("play_provider", "Mock") if hosted and not public else "Mock"
-    st.caption(f"Northstar · {mode} · Fictional accounts")
+    st.caption(f"Northstar assistant · {mode} mode · Safe synthetic data only")
     profiles = PLAYGROUND_PROFILES if public else tuple(IDENTITIES)
     previous = st.session_state.get("chat_identity", (profiles[0],))[0]
     profile = st.selectbox("Demo identity", profiles, key="edit_actor",
                            index=profiles.index(previous) if previous in profiles else 0)
+    st.caption(ROLE_SUMMARIES.get(profile, ""))
     provider = None
     if mode != "Mock":
         try:
@@ -166,7 +177,20 @@ def conversation(*, public: bool, hosted: bool) -> None:
             except ValueError as error:
                 st.error(str(error))
     if not agent.history:
-        st.info("Ask for your shift or look up the visitor policy.")
+        st.info("Try one of these prompts in the Message box above:")
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            st.markdown("**1. Allowed for everyone**")
+            st.code("policy visitor", language=None)
+            st.caption("Reads the public visitor policy.")
+        with col2:
+            st.markdown("**2. Blocked for Guest**")
+            st.code("shift", language=None)
+            st.caption("Denied as Guest; allowed as Employee.")
+        with col3:
+            st.markdown("**3. Staff action**")
+            st.code("report: Lobby light flickers", language=None)
+            st.caption("Creates a fictional incident for staff.")
     for question, reply in zip(st.session_state.chat_prompts, agent.history):
         with st.chat_message("user"):
             st.text(question)

@@ -153,6 +153,8 @@ def render(*, public: bool, threat_model: Path) -> None:
     try:
         if page == HOME:
             conversation(public=public, hosted=hosted)
+            st.divider()
+            st.caption("Want a scored pass/fail security report? Start a guided check below.")
             st.button("Try Demo", help="Open a guided security test", on_click=try_demo)
         elif page == SECURITY:
             st.title(SECURITY)
