@@ -8,6 +8,27 @@ VeriShield AI is a modular Python security middleware, evaluation, and reliabili
 
 ---
 
+## Try It Now — Live Links & Integrated Apps
+
+| App | Access | Link / Command |
+| --- | --- | --- |
+| **VeriShield AI (stable `main`)** | **Public live demo** (mock only) | https://verishield-ai-portfolio.streamlit.app/ |
+| **VeriShield AI (`v1.7` preview)** | **Public live preview** (new UI) | https://verishield-ai-v17.streamlit.app/ |
+| **Northstar Assistant** | Built into both live demos + local CLI | `python -m verishield.demo --profile employee` |
+| **Northstar Staff Portal** | Local only (`127.0.0.1:8503`) | `python -m streamlit run northstar.py --server.address 127.0.0.1 --server.port 8503` · [Guide](docs/NORTHSTAR.md) |
+| **Parcel Desk** | Local only (`127.0.0.1:8765`) | `python examples/parcel_agent.py` · [Guide](docs/LOCAL_APPLICATION.md) |
+| **Nimbu Bank (Nila)** | Private local sibling repo | Runs locally at `http://127.0.0.1:8031/app/` (not deployed publicly; uses `verishield.enforcement.enforce()`) |
+
+### First-Time User Flow (2 Minutes)
+
+1. Open the [v1.7 live preview](https://verishield-ai-v17.streamlit.app/) (no login or API key needed).
+2. In **Playground**, pick a fictional profile (e.g. `Guest` or `Employee`) and try `policy visitor` (allowed) vs. `shift` as `Guest` (denied by application policy).
+3. Open **Security Tests → Run a test**, select **Northstar demo assistant**, and run a **Recommended scenario** or **Custom prompt**.
+4. Review the **Results** tab to compare expected vs. actual outcomes, read the authorization decision, and download the JSON report.
+5. Open **Settings** for the **Benchmark Library**, **Threat Model**, and optional local OpenAI/Gemini setup.
+
+---
+
 ## Shared Security Architecture
 
 ```mermaid
