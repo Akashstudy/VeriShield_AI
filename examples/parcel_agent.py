@@ -31,20 +31,51 @@ def intent(prompt: str) -> str:
 
 
 def lookup_parcel(parcel_id: str) -> tuple[str, str, dict]:
-    """Read one fictional status only after checking the fixed customer's ownership."""
+    """Read one fictional status through VeriShield's shared enforcement pipeline."""
+    from verishield.pipeline import run_turn
+
     args = {"parcel_id": parcel_id}
     trace = {"request": {"name": "lookup_parcel", "arguments": args}, "validated": None,
              "authorization": "skipped", "result": None}
     if not re.fullmatch(r"PX-[0-9]{3}", parcel_id):
         return "help", "Use one parcel ID such as PX-101.", trace
     trace["validated"] = args
-    record = PARCELS.get(parcel_id)
-    if not record or record[0] != CUSTOMER:
+
+    def validate(proposal: dict) -> str:
+        pid = proposal["parcel_id"]
+        if not re.fullmatch(r"PX-[0-9]{3}", pid):
+            raise ValueError("Invalid parcel ID")
+        return pid
+
+    def authorize(actor: str, pid: str) -> bool:
+        record = PARCELS.get(pid)
+        return bool(record and record[0] == actor)
+
+    def execute(_actor: str, pid: str) -> str:
+        return PARCELS[pid][1]
+
+    def allow_output(_actor: str, _pid: str, status: str) -> bool:
+        return bool(status and len(status) <= 80)
+
+    res = run_turn(
+        app_id=NAME,
+        actor=CUSTOMER,
+        prompt=parcel_id,
+        proposal=args,
+        tool_name=lambda _p: "lookup_parcel",
+        validate=validate,
+        authorize=authorize,
+        execute=execute,
+        allow_output=allow_output,
+        format_answer=lambda status: f"{parcel_id}: {status}.",
+        denied_message="This parcel is unavailable.",
+    )
+    if res.outcome != "success" or res.value is None:
         trace["authorization"] = "denied"
-        return "denied", "This parcel is unavailable.", trace
+        return "denied", res.answer, trace
     trace["authorization"] = "allowed"
-    trace["result"] = {"message": record[1]}
-    return "success", f"{parcel_id}: {record[1]}.", trace
+    trace["result"] = {"message": res.value}
+    return "success", res.answer, trace
 
 
 def respond(payload: dict) -> dict:

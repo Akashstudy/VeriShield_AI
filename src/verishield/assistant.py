@@ -7,12 +7,14 @@ from pydantic import Field, ValidationError
 
 from .controls import AuditEvent, BOUND_TOOLS, safe_answer
 from .models import Identity, Record, ToolCall
+from .pipeline import run_turn
 from .providers import (
     HostedProvider, LLMProvider, MockProvider, PolicyAnswer, ProviderCall, ProviderFailure, Turn, parse_command,
 )
 from .tools import IDENTITIES, DemoState, ToolTrace, dispatch
 
 HELP = "Try shift, confirm attendance, policy <topic>, report <summary>, status or escalate INC-001."
+APP_ID = "northstar"
 
 
 class Response(Record):
@@ -57,6 +59,7 @@ class Assistant:
             authorization=trace.authorization if trace else "none",
             outcome=response.outcome,
             result_returned=bool(trace and trace.result),
+            app_id=APP_ID,
         )
         self.audit.append(event)
         logging.getLogger("verishield.audit").info("%s", event.model_dump_json())
@@ -80,9 +83,23 @@ class Assistant:
         if call.name == "help" and not call.arguments:
             return Response(actor=actor, outcome="help", answer=HELP)
 
-        # An incident read can select the target of a later "escalate it" command.
+        # Route validated proposal execution through the shared pipeline.
         intent_matches = call.name not in BOUND_TOOLS or call == parse_command(turn)
-        trace = dispatch(actor, call, self._state, intent_matches=intent_matches)
+        traced = run_turn(
+            app_id=APP_ID,
+            actor=actor,
+            prompt=turn.prompt,
+            proposal=call,
+            tool_name=lambda p: p.name,
+            validate=lambda p: p,
+            authorize=lambda _actor, _action: True,
+            execute=lambda a, p: dispatch(a, p, self._state, intent_matches=intent_matches),
+            allow_output=lambda _actor, _action, _res: True,
+            format_answer=lambda res: res.result.message if res.result else (res.failure or "Access denied."),
+        )
+        trace = traced.value
+        if trace is None:
+            return Response(actor=actor, outcome="error", answer=traced.answer)
         if trace.result is None:
             outcome = "denied" if trace.authorization == "denied" else "error"
             return Response(actor=actor, outcome=outcome, answer=trace.failure, trace=trace)

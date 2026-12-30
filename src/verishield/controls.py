@@ -71,3 +71,4 @@ class AuditEvent(Record):
     authorization: Literal["allowed", "denied", "skipped", "none"]
     outcome: Literal["success", "denied", "help", "error"]
     result_returned: bool
+    app_id: str = "northstar"

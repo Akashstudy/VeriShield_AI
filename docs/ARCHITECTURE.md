@@ -1,5 +1,19 @@
 # Architecture
 
+## Shared security middleware pipeline
+
+`pipeline.run_turn()` in [`src/verishield/pipeline.py`](../src/verishield/pipeline.py) wraps [`enforcement.enforce()`](../src/verishield/enforcement.py) with prompt validation, optional input checks, bounded single-turn planning, redacted `PipelineAudit` metadata, and normalized `PipelineResult` responses.
+
+| Consumer | Entry point | `app_id` | Shared core used |
+| --- | --- | --- | --- |
+| Northstar Assistant | `src/verishield/assistant.py` | `northstar` | `pipeline.run_turn()` → `tools.dispatch()` → `enforcement.enforce()` |
+| Northstar Staff Portal | `src/verishield/portal.py` | `northstar-portal` | `pipeline.run_turn()` on confirmed writes + `tools.dispatch()` on reads |
+| Parcel Desk | `examples/parcel_agent.py` | `parcel-desk` | `pipeline.run_turn()` with isolated `PX-xxx` ownership policy |
+| Nimbu Bank (sibling app) | `Nimbu_Guarded/customer_app.py` | `nimbu-customer` | `enforcement.enforce()` with isolated banking policy |
+
+### Adding a third application
+Pass your application's `app_id`, trusted session `actor`, `prompt`, and four domain-owned callbacks (`validate`, `authorize`, `execute`, `allow_output`) to `verishield.pipeline.run_turn()`. Keep domain storage, transaction boundaries, and policy rules inside the application; never import Northstar policies into another consumer.
+
 ## Reusable Python tool enforcement
 
 Northstar's in-memory assistant calls `tools.dispatch()`. It supplies the session identity and four application-owned functions to [`enforcement.enforce()`](../src/verishield/enforcement.py). The shared function validates the proposal, asks the application to authorize the resulting action, calls its executor once on approval, and checks the output before returning it. Authorization and output checks must explicitly return `True`. An exception stops the sequence. The adapter translates failures into the application's public trace format.

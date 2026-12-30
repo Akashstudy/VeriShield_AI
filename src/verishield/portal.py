@@ -11,6 +11,7 @@ from .accounts import Login
 from .assistant import HELP
 from .controls import BOUND_TOOLS, safe_answer
 from .models import Identity, ToolCall
+from .pipeline import run_turn
 from .playground import validate_prompt
 from .portal_store import connect
 from .providers import (
@@ -216,9 +217,24 @@ class Portal:
             if not request_id:
                 message, outcome = "Review the action before saving.", "review"
             else:
-                result, changed = _write(db, actor, trace)
-                trace = trace.model_copy(update={"result": result})
-                message, outcome = result.message, "success"
+                written = run_turn(
+                    app_id="northstar-portal",
+                    actor=actor,
+                    prompt=call.name,
+                    proposal=call,
+                    tool_name=lambda p: p.name,
+                    validate=lambda p: p,
+                    authorize=lambda _actor, _action: trace.authorization == "allowed",
+                    execute=lambda a, _action: _write(db, a, trace),
+                    allow_output=lambda a, _action, pair: safe_answer(a, pair[0].message),
+                    format_answer=lambda pair: pair[0].message,
+                )
+                if written.value is None:
+                    message, outcome = written.answer, "denied" if written.outcome == "denied" else "error"
+                else:
+                    result, changed = written.value
+                    trace = trace.model_copy(update={"result": result})
+                    message, outcome = result.message, "success"
         else:
             trace = dispatch(actor, call, state, intent_matches=matches)
             message, outcome = self._read(actor, trace)
@@ -245,7 +261,8 @@ class Portal:
     @staticmethod
     def _event(db: sqlite3.Connection, actor: Identity, actor_ref: str, started: float,
                message: str, outcome: str, reason: str, trace: ToolTrace | None = None,
-               changed: bool = False, policy_ms: float | None = None, *, model: str | None = None) -> Reply:
+               changed: bool = False, policy_ms: float | None = None, *, model: str | None = None,
+               provider_id: str = "gemini-developer-api") -> Reply:
         event_id = uuid4().hex
         db.execute("""INSERT INTO events
                    (event_id, recorded_at, actor_ref, role, action, decision, reason, outcome,
@@ -253,6 +270,6 @@ class Portal:
             event_id, datetime.now(UTC).isoformat(timespec="milliseconds"), actor_ref, actor.role,
             trace.request.name if trace else "none", trace.authorization if trace else "skipped",
             reason, outcome, int(changed), (perf_counter() - started) * 1000, policy_ms,
-            f"gemini-developer-api/{model}" if model else "northstar-mock", "hosted" if model else "mock",
+            f"{provider_id}/{model}" if model else "northstar-mock", "hosted" if model else "mock",
         ))
         return Reply(message, outcome, event_id, trace)
