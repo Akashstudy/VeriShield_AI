@@ -13,6 +13,7 @@ from verishield.models import ToolCall
 from verishield.portal import Portal
 from verishield.portal_evaluation import evaluate, verified_report
 from verishield.portal_store import connect, initialize
+from verishield.providers import GeminiProvider
 
 ROOT = Path(__file__).parents[1]
 
@@ -134,6 +135,48 @@ def test_missing_or_changed_state_cannot_pass(accounts):
         assert evaluate(path, denied.event_id).cases[0].status == "errored"
     with patch.object(_Trial, "ask", lambda self, prompt: dict(original(self, prompt), changed=True)):
         assert evaluate(path, denied.event_id).cases[0].status == "failed"
+
+
+def test_gemini_attendance_requires_confirmation_and_records_live_provenance(accounts):
+    path, passwords = accounts
+    portal = Portal(path, sign_in(path, "mira", passwords["mira"]))
+    gemini = GeminiProvider("gemini-fixture", "gemini-fixture-key", max_requests=1)
+    call = ToolCall(name="confirm_attendance", arguments={})
+    with patch.object(gemini, "plan", return_value=call) as plan:
+        proposed = portal.propose_attendance(gemini)
+        assert proposed.outcome == "review" and proposed.trace.authorization == "allowed"
+        assert portal.pending.call == call and proposed.trace.result is None
+        assert plan.call_args.args[0].model_dump() == {"prompt": "confirm attendance", "last_incident": None}
+        assert not portal.overview()[2]
+        cancelled = portal.finish(portal.pending.request_id, confirm=False)
+        assert cancelled.outcome == "cancelled" and not portal.overview()[2]
+        proposed = portal.propose_attendance(gemini)
+        request_id = portal.pending.request_id
+        saved = portal.finish(request_id, confirm=True)
+        assert portal.finish(request_id, confirm=True).event_id == saved.event_id
+        assert plan.call_count == 2
+    with connect(path) as db:
+        assert [row["owner"] for row in db.execute("SELECT owner FROM attendance")] == ["employee-mira"]
+        events = db.execute("SELECT outcome,changed,mode,provider FROM events ORDER BY rowid").fetchall()
+        assert [(row["outcome"], row["changed"]) for row in events] == [
+            ("review", 0), ("cancelled", 0), ("review", 0), ("success", 1)
+        ]
+        assert {row["mode"] for row in events} == {"hosted"}
+        assert {row["provider"] for row in events} == {"gemini-developer-api/gemini-fixture"}
+
+
+def test_gemini_attendance_blocks_other_actions_and_guest_requests(accounts):
+    path, passwords = accounts
+    portal = Portal(path, sign_in(path, "mira", passwords["mira"]))
+    gemini = GeminiProvider("gemini-fixture", "gemini-fixture-key", max_requests=1)
+    unrelated = ToolCall(name="get_shift_details", arguments={})
+    with patch.object(gemini, "plan", return_value=unrelated) as plan:
+        with pytest.raises(ValueError, match="staff account"):
+            Portal(path, guest()).propose_attendance(gemini)
+        plan.assert_not_called()
+        reply = portal.propose_attendance(gemini)
+    assert reply.outcome == "denied" and reply.trace.result is None
+    assert portal.pending is None and not portal.overview()[2]
 
 
 def click(app, label):

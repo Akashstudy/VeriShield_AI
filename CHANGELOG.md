@@ -2,6 +2,8 @@
 
 ## 1.6.0rc1 — Local Northstar workflow
 
+- Added opt-in Gemini planning for fictional attendance requests. Northstar checks the proposal, requires confirmation before saving, and records hosted provenance for both stages.
+
 - Added a staff portal with local fictional accounts, private session chat, shared SQLite records and confirmed writes. The portal and fixture assistant share the Northstar authorization gate.
 - Added local security activity and explicitly linked EvalForge trials for incident creation, employee denial and supervisor escalation. Each trial checks persisted state in an isolated database. Existing dashboard benchmarks retain their original format.
 - Added the optional portal dependency and [setup, demonstration and recovery guide](docs/NORTHSTAR.md).

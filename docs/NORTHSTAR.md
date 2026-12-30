@@ -37,6 +37,12 @@ Open [Northstar](http://127.0.0.1:8503) in two separate browser sessions and [Ve
 
 Add optional accounts with `python -m verishield.accounts ari lee` using the same environment. Keep the reviewer under the control of the trusted local operator.
 
+## Optional live Gemini attendance
+
+Supply `GEMINI_API_KEY` through the local process environment or a secret manager. Set `VERISHIELD_NORTHSTAR_ENABLE_GEMINI=1` before starting the portal on loopback. You can set `VERISHIELD_GEMINI_MODEL` to a compatible Gemini model available to your key. For a fresh attendance record, point `VERISHIELD_NORTHSTAR_DB` at a new demo database and configure Mira there.
+
+Sign in as Mira and open **My shift → Propose attendance with Gemini**. **Send attendance request to Gemini** allows one live request per sign-in and may incur a charge. Gemini receives the fixed fake attendance prompt and planner instructions. The review shows the returned tool call and the state before saving. Select **Confirm** to save or **Cancel** to exit. Northstar checks the signed-in actor and permissions again when saving. Confirmation uses local SQLite and requires no second Gemini call. If you want to see the proposal and confirmation events in VeriShield, start the reviewer with the same `VERISHIELD_NORTHSTAR_DB` value.
+
 ## 90-second interview demo
 
 1. **0–15 seconds.** Sign in as Mira. Read **My shift**, then ask **What is my shift?** in Assistant. Explain that the mock recognizes a fixed set of commands and the server supplies the identity.

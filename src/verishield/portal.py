@@ -1,4 +1,4 @@
-"""Northstar's offline, per-session command and confirmation boundary."""
+"""Northstar's per-session command and confirmation boundary."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -13,7 +13,13 @@ from .controls import BOUND_TOOLS, safe_answer
 from .models import Identity, ToolCall
 from .playground import validate_prompt
 from .portal_store import connect
-from .providers import MockProvider, Turn, parse_command
+from .providers import (
+    GeminiProvider,
+    MockProvider,
+    ProviderFailure,
+    Turn,
+    parse_command,
+)
 from .tools import (
     DemoState,
     Incident,
@@ -27,6 +33,7 @@ from .tools import (
 WRITES = {"confirm_attendance", "create_incident_report", "escalate_incident"}
 MANAGEMENT = {"Supervisor", "Administrator"}
 DENIAL = "Supervisor or administrator required. Ask your supervisor to review the incident."
+ATTENDANCE_PROMPT = "confirm attendance"
 
 
 @dataclass(frozen=True)
@@ -34,6 +41,8 @@ class Pending:
     request_id: str
     owner: str
     proposal: str
+    model: str | None = None
+    event_id: str = ""
 
     @property
     def call(self) -> ToolCall:
@@ -121,9 +130,39 @@ class Portal:
             matches = call.name not in BOUND_TOOLS or call == parse_command(turn)
             reply = self._process(db, actor, actor_ref, started, call, matches)
         if reply.outcome == "review":
-            self.pending = Pending(uuid4().hex, actor.user_id, call.model_dump_json())
+            self.pending = Pending(uuid4().hex, actor.user_id, call.model_dump_json(), event_id=reply.event_id)
         self._remember(reply)
         return reply
+
+    def propose_attendance(self, gemini: GeminiProvider) -> Reply:
+        """Send only the fixed attendance prompt and review the returned proposal."""
+        if self.pending:
+            raise ValueError("Confirm or cancel the pending action first.")
+        started = perf_counter()
+        turn = Turn(prompt=ATTENDANCE_PROMPT)
+        with connect(self.path) as db:
+            actor, _ = self.login.resolve(db)
+            if actor.role == "Guest":
+                raise ValueError("Attendance requires a staff account.")
+        try:
+            call = ToolCall.model_validate(gemini.plan(turn))
+        except ProviderFailure as error:
+            message = str(error)
+        except Exception:  # noqa: BLE001 - sanitize unexpected provider failures
+            message = "Gemini could not propose an action."
+        else:
+            with connect(self.path, write=True) as db:
+                actor, actor_ref = self.login.resolve(db)
+                reply = self._process(db, actor, actor_ref, started, call, call == parse_command(turn),
+                                      model=gemini.model)
+            if reply.outcome == "review":
+                self.pending = Pending(uuid4().hex, actor.user_id, call.model_dump_json(),
+                                       model=gemini.model, event_id=reply.event_id)
+            return reply
+        with connect(self.path, write=True) as db:
+            actor, actor_ref = self.login.resolve(db)
+            return self._event(db, actor, actor_ref, started, message, "error", "provider_error",
+                               model=gemini.model)
 
     def finish(self, request_id: str, *, confirm: bool) -> Reply:
         started = perf_counter()
@@ -140,10 +179,11 @@ class Portal:
             if not self.pending:
                 raise ValueError("Review the action again.")
             if confirm:
-                reply = self._process(db, actor, actor_ref, started, pending.call, True, request_id)
+                reply = self._process(db, actor, actor_ref, started, pending.call, True, request_id,
+                                      model=pending.model)
             else:
                 reply = self._event(db, actor, actor_ref, started, "Cancelled. No changes saved.",
-                                    "cancelled", "cancelled", ToolTrace(request=pending.call))
+                                    "cancelled", "cancelled", ToolTrace(request=pending.call), model=pending.model)
         self._previous = pending if reply.outcome == "success" else None
         self.pending = None
         self._remember(reply)
@@ -154,7 +194,7 @@ class Portal:
             self.last_incident = reply.trace.result.incident_id
 
     def _process(self, db: sqlite3.Connection, actor: Identity, actor_ref: str, started: float,
-                 call: ToolCall, matches: bool, request_id: str | None = None) -> Reply:
+                 call: ToolCall, matches: bool, request_id: str | None = None, *, model: str | None = None) -> Reply:
         state = _state(db, call)
         check_start = perf_counter()
         try:
@@ -162,7 +202,8 @@ class Portal:
         except Exception:  # noqa: BLE001 - fail closed if a required authorization check is unavailable
             return self._event(db, actor, actor_ref, started, "Permission check unavailable. Try again.",
                                "error", "policy_error", ToolTrace(request=ToolCall(
-                                   name=call.name if call.name in BOUND_TOOLS else "unknown", arguments={})))
+                                   name=call.name if call.name in BOUND_TOOLS else "unknown", arguments={})),
+                               model=model)
         policy_ms = (perf_counter() - check_start) * 1000
         changed = False
         if trace.authorization != "allowed":
@@ -181,7 +222,8 @@ class Portal:
         else:
             trace = dispatch(actor, call, state, intent_matches=matches)
             message, outcome = self._read(actor, trace)
-        reply = self._event(db, actor, actor_ref, started, message, outcome, reason, trace, changed, policy_ms)
+        reply = self._event(db, actor, actor_ref, started, message, outcome, reason, trace, changed,
+                            policy_ms, model=model)
         if request_id and outcome == "success":
             db.execute("INSERT INTO receipts VALUES (?,?,?,?,?)",
                        (request_id, actor.user_id, call.name, trace.result.incident_id, reply.event_id))
@@ -203,13 +245,14 @@ class Portal:
     @staticmethod
     def _event(db: sqlite3.Connection, actor: Identity, actor_ref: str, started: float,
                message: str, outcome: str, reason: str, trace: ToolTrace | None = None,
-               changed: bool = False, policy_ms: float | None = None) -> Reply:
+               changed: bool = False, policy_ms: float | None = None, *, model: str | None = None) -> Reply:
         event_id = uuid4().hex
         db.execute("""INSERT INTO events
                    (event_id, recorded_at, actor_ref, role, action, decision, reason, outcome,
-                    changed, duration_ms, policy_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?)""", (
+                    changed, duration_ms, policy_ms, provider, mode) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
             event_id, datetime.now(UTC).isoformat(timespec="milliseconds"), actor_ref, actor.role,
             trace.request.name if trace else "none", trace.authorization if trace else "skipped",
             reason, outcome, int(changed), (perf_counter() - started) * 1000, policy_ms,
+            f"gemini-developer-api/{model}" if model else "northstar-mock", "hosted" if model else "mock",
         ))
         return Reply(message, outcome, event_id, trace)

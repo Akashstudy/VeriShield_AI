@@ -27,7 +27,7 @@ def _open_run(run_id: str) -> None:
 
 def _activity(path: Path) -> None:
     st.subheader("Northstar · Security activity")
-    st.caption("Direct local observations · Mock provider · Unscored events")
+    st.caption("Direct local observations · Unscored events")
     search, pages = st.columns([3, 1])
     event_filter = search.text_input("Find an event by ID", max_chars=32).strip()
     page = int(pages.number_input("Page", min_value=1, step=1, key=f"page_{event_filter}"))
@@ -54,6 +54,7 @@ def _activity(path: Path) -> None:
     else:
         st.write(f"**{event['decision'].title()}** · {reason}")
     st.text(f"{event['role']} · {event['action']} · {event['outcome']}")
+    st.caption(f"Provider · {event['provider']} · Mode · {event['mode']}")
     st.caption(f"Event · {chosen} · {event['recorded_at']}")
     policy = "unavailable" if event["policy_ms"] is None else f"{event['policy_ms']:.3f} ms"
     st.write(f"Record changed · {'Yes' if event['changed'] else 'No'}")

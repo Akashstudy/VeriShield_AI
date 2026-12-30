@@ -6,8 +6,10 @@ import streamlit as st
 
 from .accounts import ExpiredSession, guest, sign_in
 from .dashboard import STYLE
-from .portal import MANAGEMENT, Portal, Reply
+from .portal import ATTENDANCE_PROMPT, MANAGEMENT, Portal, Reply
 from .portal_store import initialize, portal_path
+from .providers import GeminiProvider
+from .settings import read_setting
 
 ACTION_LABELS = {
     "confirm_attendance": "Confirm attendance",
@@ -24,7 +26,7 @@ def _sign_out() -> None:
 def _welcome() -> None:
     path = portal_path()
     st.title("Northstar")
-    st.caption("Staff workspace · Local mock assistant · Fictional records")
+    st.caption("Staff workspace · Local · Fictional records")
     initialize(path)
     login = None
     with st.form("login", clear_on_submit=True):
@@ -67,6 +69,12 @@ def _review(portal: Portal) -> None:
     with st.container(border=True):
         st.subheader("Review action")
         st.write(f"**{ACTION_LABELS[call.name]}** · {portal.login.username.title()}")
+        if pending.model:
+            _, _, present, _ = portal.overview()
+            st.caption(f"Live Gemini · {pending.model} · Event {pending.event_id}")
+            st.json(call.model_dump())
+            st.info("Northstar allowed this attendance action. It will check permission again when you confirm.")
+            st.write("Attendance confirmed" if present else "Attendance pending · No record saved")
         for key, value in call.arguments.items():
             st.caption("Summary" if key == "summary" else "Incident")
             st.text(value)
@@ -79,6 +87,25 @@ def _review(portal: Portal) -> None:
                 _accept(portal.finish(pending.request_id, confirm=True))
             if st.button("Cancel", key=f"cancel_{pending.request_id}"):
                 _accept(portal.finish(pending.request_id, confirm=False))
+
+
+def _gemini_attendance(portal: Portal) -> None:
+    if read_setting("NORTHSTAR_ENABLE_GEMINI") != "1":
+        return
+    with st.expander("Propose attendance with Gemini"):
+        if "attendance_gemini" not in st.session_state:
+            try:
+                st.session_state.attendance_gemini = GeminiProvider.from_environment(max_requests=1)
+            except ValueError as error:
+                st.info(str(error))
+                return
+        gemini = st.session_state.attendance_gemini
+        st.caption(f"Live Gemini · {gemini.model} · {1 - gemini.requests_used} of 1 requests remaining")
+        st.write(f"Gemini receives “{ATTENDANCE_PROMPT}” and planner instructions. The request may incur a charge.")
+        if st.button("Send attendance request to Gemini", disabled=gemini.requests_used >= 1):
+            with st.spinner("Waiting for Gemini’s proposal…"):
+                reply = portal.propose_attendance(gemini)
+            _accept(reply, ATTENDANCE_PROMPT)
 
 
 def _assistant(portal: Portal, public: bool) -> None:
@@ -122,6 +149,8 @@ def _workspace(portal: Portal) -> None:
         else:
             st.info(notice.message)
         st.caption(f"Event · {notice.event_id}")
+        if notice.trace and notice.outcome in {"denied", "error"}:
+            st.caption(f"Proposed tool · {notice.trace.request.name} · Decision · {notice.trace.authorization}")
     if page == "Assistant":
         _assistant(portal, public)
         return
@@ -130,7 +159,9 @@ def _workspace(portal: Portal) -> None:
         st.subheader(shift)
         st.caption("Attendance confirmed" if present else "Attendance pending")
         if not present and st.button("Confirm attendance"):
-            _send(portal, "confirm attendance")
+            _send(portal, ATTENDANCE_PROMPT)
+        if not present:
+            _gemini_attendance(portal)
     with st.form("report", clear_on_submit=True):
         summary = st.text_input("Incident summary", placeholder="Lobby light flickers", max_chars=240)
         if st.form_submit_button("Report incident", type="primary"):
