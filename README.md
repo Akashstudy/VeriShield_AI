@@ -8,6 +8,14 @@ VeriShield AI is a modular Python security middleware, evaluation, and reliabili
 
 ---
 
+### Choose a starting point
+
+| Goal | Where to start | What to check |
+| --- | --- | --- |
+| See a policy decision | [Preview playground](https://verishield-ai-v17.streamlit.app/) | Select Guest and compare `policy visitor` with `shift`. The first request should succeed and the second should be denied. |
+| Run locally | [Quick start](#quick-start) | Start with the mock provider so you can follow the request without configuring a model API key. |
+| Connect an application | [Python integration](#integrating-another-python-application) | Identify which policies, tools, and storage belong to your application. |
+
 ## Try It Now — Live Links & Integrated Apps
 
 | App | Access | Link / Command |
